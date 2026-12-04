@@ -1,0 +1,1469 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YOLOv8 Edge Day 1 애니메이션 — 첫 탐지부터 SafetyCam v0.1 까지</title>
+<style>
+  :root{--bg:#0b1220;--panel:#111a2e;--line:#1f2b45;--text:#dbe4f0;--dim:#8a9bb8;--amber:#f5b942;--teal:#2dd4bf;--blue:#60a5fa;--mono:"Consolas","D2Coding","JetBrains Mono",monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font-family:"Pretendard","Noto Sans KR","Segoe UI",sans-serif;font-size:15px;line-height:1.55}
+  .app{display:grid;grid-template-columns:290px 1fr;min-height:100vh}
+  nav{background:#0a1020;border-right:1px solid var(--line);padding:24px 16px;position:sticky;top:0;height:100vh;overflow:auto}
+  nav h1{color:var(--amber);font-size:21px;margin:0 0 2px}
+  nav .sub{color:var(--dim);font-size:12.5px;margin:0 0 18px}
+  nav h2{color:var(--dim);font-size:12px;font-weight:600;letter-spacing:.5px;margin:18px 4px 8px}
+  nav button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:62px 1fr;column-gap:8px;width:100%;padding:10px 10px;margin-bottom:6px;border:1px solid var(--line);border-radius:9px;background:var(--panel);cursor:pointer}
+  nav button:hover{border-color:var(--amber)}
+  nav button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  nav button[aria-current="true"]{border-color:var(--amber);background:#2a2210}
+  nav .p{font-family:var(--mono);font-size:11.5px;color:var(--teal);grid-row:1}
+  nav .no{font-family:var(--mono);font-size:11.5px;color:var(--dim);grid-row:2}
+  nav .tt{grid-column:2;grid-row:1;color:var(--amber);font-size:15px}
+  nav .d{grid-column:2;grid-row:2;color:var(--dim);font-size:12px;line-height:1.4}
+  nav .hint{color:var(--dim);font-size:12px;margin-top:16px}
+  nav kbd{font-family:var(--mono);background:#1a2540;border-radius:4px;padding:0 5px}
+  main{min-width:0}
+  section.lesson{display:none}
+  section.lesson.active{display:block}
+  iframe{display:block;width:100%;border:0;min-height:600px;background:var(--bg)}
+  @media(max-width:860px){
+    .app{grid-template-columns:1fr}
+    nav{position:sticky;top:0;z-index:5;height:auto;padding:12px 12px 8px;border-right:0;border-bottom:1px solid var(--line)}
+    nav .sub,nav h2,nav .hint,nav .d{display:none}
+    nav h1{font-size:16px;margin-bottom:8px}
+    .list{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+    nav button{flex:0 0 auto;width:auto;grid-template-columns:auto;padding:6px 10px;margin:0}
+    nav .p{display:none}
+    nav .no{grid-row:1;grid-column:1;font-size:10.5px}
+    nav .tt{grid-row:2;grid-column:1;font-size:13px;white-space:nowrap}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+<nav aria-label="애니메이션 선택">
+  <h1>YOLOv8 Edge Day 1<br>애니메이션</h1>
+  <p class="sub">HYUNDAI AI Insight Campus 온디바이스 AI · YOLOv8 Edge 모델 · 12/11(금) · 1 ~ 7교시</p>
+  <h2>1~7교시 시뮬레이션</h2>
+  <div class="list">
+<button data-id="d1-1" aria-current="false"><span class="p">1교시</span><span class="no">D1-1</span><span class="tt">영상에서 프레임 꺼내 첫 탐지</span><span class="d">제품 소개 → 영상 = 프레임의 연속 → VideoCapture 네 줄 → 첫 탐지 · get_frame</span></button>
+<button data-id="d1-2" aria-current="false"><span class="p">2교시</span><span class="no">D1-2</span><span class="tt">YOLOv8 의 구조와 크기</span><span class="d">탐지 결과 = 상자 · 클래스 · 점수 → Backbone · Neck · Head → n vs s 크기 비교</span></button>
+<button data-id="d1-3" aria-current="false"><span class="p">3교시</span><span class="no">D1-3</span><span class="tt">모델의 출력 읽기</span><span class="d">letterbox 640×640 → 격자 3개 = 8,400 → 출력 (1, 84, 8400) → 거르기 · NMS</span></button>
+<button data-id="d1-4" aria-current="false"><span class="p">4교시</span><span class="no">D1-4</span><span class="tt">결과 다루기와 conf</span><span class="d">Results 에서 값 꺼내기 → classes=[0] → conf 손잡이 (오탐 · 놓침)</span></button>
+<button data-id="d1-5" aria-current="false"><span class="p">5교시</span><span class="no">D1-5</span><span class="tt">Detector 모듈 만들기</span><span class="d">%%writefile → Detection (가운데 · 발 위치) → Detector.detect</span></button>
+<button data-id="d1-6" aria-current="false"><span class="p">6교시</span><span class="no">D1-6</span><span class="tt">영상 루프와 그리기</span><span class="d">읽기 → 탐지 → 그리기 → 저장 반복 → 좌표 · 그리기 함수 → VideoWriter</span></button>
+<button data-id="d1-7" aria-current="false"><span class="p">7교시</span><span class="no">D1-7</span><span class="tt">설정 · 시간 측정 → v0.1</span><span class="d">config.yaml → 단계별 시간 · 평균 · p95 · FPS → v0.1 완성 · git tag</span></button>
+  </div>
+  <p class="hint"><kbd>←</kbd> <kbd>→</kbd> 키로 이전 · 다음 애니메이션</p>
+</nav>
+<main>
+<section class="lesson" id="d1-1" data-title="D1-1 영상에서 프레임 꺼내 첫 탐지"><iframe title="D1-1 영상에서 프레임 꺼내 첫 탐지" loading="lazy" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;ko&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;UTF-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot;&gt;
+&lt;title&gt;영상에서 프레임 꺼내 첫 탐지 — YOLOv8 Edge Day 1&lt;/title&gt;
+&lt;style&gt;
+  :root{--bg:#0b1220;--panel:#111a2e;--line:#1f2b45;--text:#dbe4f0;--dim:#8a9bb8;--amber:#f5b942;--teal:#2dd4bf;--blue:#60a5fa;--green:#4ade80;--red:#f87171;--purple:#c084fc;--mono:&quot;Consolas&quot;,&quot;D2Coding&quot;,&quot;JetBrains Mono&quot;,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:&quot;Pretendard&quot;,&quot;Noto Sans KR&quot;,&quot;Segoe UI&quot;,sans-serif;font-size:15px;line-height:1.55}
+  .app{max-width:1100px;margin:0 auto;padding:22px 20px 40px}
+  @media(max-width:520px){.app{padding:16px 12px 30px}}
+  h1{color:var(--amber);font-size:24px;margin:0 0 6px}
+  .sub{color:var(--dim);margin:0 0 14px}
+  .sub code,.explain code,.note code{font-family:var(--mono);color:var(--blue)}
+  .pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .pill{border:1px solid;border-radius:999px;padding:4px 12px;font-size:13px;font-family:var(--mono);max-width:100%;overflow-wrap:anywhere}
+  .pill.teal{color:var(--teal);border-color:var(--teal)}.pill.amber{color:var(--amber);border-color:var(--amber)}.pill.blue{color:var(--blue);border-color:var(--blue)}.pill.red{color:var(--red);border-color:var(--red)}.pill.green{color:var(--green);border-color:var(--green)}.pill.purple{color:var(--purple);border-color:var(--purple)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px;min-width:0}
+  @media(max-width:520px){.panel{padding:12px 10px}}
+  .panel h2{font-size:14px;color:var(--dim);margin:0 0 10px;font-weight:600}
+  .presets{display:flex;flex-wrap:wrap;gap:8px}
+  button{background:#172239;border:1px solid #2a3a5c;color:var(--text);border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  button:hover{border-color:var(--amber)}button.active{background:#3a2e12;border-color:var(--amber);color:var(--amber)}
+  button.run{background:#123d33;border-color:var(--teal);color:var(--teal);font-weight:700}
+  button.sel{background:#123d33;border-color:var(--teal);color:var(--teal)}
+  button:disabled{opacity:.4;cursor:default}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  .grid{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .grid&gt;*{min-width:0}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.two{grid-template-columns:1fr}}
+  .two&gt;*{min-width:0}
+  canvas{width:100%;display:block;background:#0a0f1c;border:1px solid var(--line);border-radius:8px}
+  svg{max-width:100%}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+  .lab{font-size:13px;color:var(--dim)}
+  .sl{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;margin:8px 0}
+  .sl label{color:var(--amber);width:70px;flex:none}
+  .sl input{flex:1;min-width:60px;accent-color:var(--amber)}
+  .sl output{width:64px;text-align:right;flex:none}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-family:var(--mono);font-size:13.5px}
+  .kv span:nth-child(odd){color:var(--dim)}
+  .kv b{font-weight:600;overflow-wrap:anywhere}
+  .code{font-family:var(--mono);background:#0a0f1c;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px;white-space:pre-wrap;min-height:64px;overflow-wrap:anywhere}
+  .code .g{color:var(--green)}.code .e{color:var(--red)}.code .c{color:#5d7292}.code .a{color:var(--amber)}.code .b{color:var(--blue)}.code .t{color:var(--teal)}
+  .code .hl{background:#3a2e12;color:var(--amber);border-radius:3px;padding:0 2px}
+  .status{border-radius:8px;padding:10px 12px;font-size:14px;border:1px solid var(--line);min-height:44px;overflow-wrap:anywhere;white-space:pre-line}
+  .status.ok{border-color:var(--green);color:var(--green);background:#0d2216}.status.info{border-color:var(--teal);color:var(--teal);background:#0f2a27}.status.warn{border-color:var(--red);color:var(--red);background:#2a1212}
+  .explain p{margin:6px 0}.explain b.teal{color:var(--teal)}.explain b.amber{color:var(--amber)}.explain b.green{color:var(--green)}.explain b.red{color:var(--red)}.explain b.blue{color:var(--blue)}.explain b.purple{color:var(--purple)}
+  table.tt{border-collapse:collapse;font-family:var(--mono);font-size:13px;width:100%}
+  table.tt th,table.tt td{border:1px solid var(--line);padding:4px 6px;text-align:center}
+  table.tt th{color:var(--dim);font-weight:600;background:#0e1628}
+  table.tt tr.cur td{background:#2a2210}
+  .ok1{color:var(--green)}.bad1{color:var(--red)}.dim{color:var(--dim)}
+  .scroll{overflow-x:auto;max-width:100%}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  .note{font-size:12.5px;color:var(--dim);border-left:3px solid var(--amber);padding:4px 10px;margin-top:10px}
+  .chk{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--dim)}
+  .chk input{accent-color:var(--amber)}
+  .ctl button{font-family:var(--mono)}
+  input[type=number],input.num,select{background:#0a0f1c;border:1px solid #2a3a5c;color:var(--text);border-radius:6px;padding:4px 6px;font-family:var(--mono);font-size:13px;width:74px}
+  select{width:auto}
+  .seg{display:inline-flex;flex-wrap:wrap;gap:4px}
+  .seg button{padding:5px 10px}
+  .mono{font-family:var(--mono)}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .arr{color:var(--dim);font-family:var(--mono);flex:none}
+  .fb{border:1px solid #2a3a5c;border-radius:8px;padding:7px 10px;background:#0a0f1c;font-family:var(--mono);font-size:13px;transition:all .3s;min-width:0;overflow-wrap:anywhere}
+  .fb small{display:block;color:var(--dim);font-size:11.5px;font-family:inherit}
+  .fb.hot{border-color:var(--amber);background:#3a2e12;color:var(--amber);box-shadow:0 0 0 2px #f5b94233}
+  .fb.done{border-color:var(--teal);color:var(--teal)}
+  .fb.bad{border-color:var(--red);color:var(--red);background:#2a1212}
+  .fb.off{opacity:.35}
+  .cells{display:flex;flex-wrap:wrap;gap:4px}
+  .cell{min-width:38px;height:30px;padding:0 6px;border:1px solid #2a3a5c;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:13px;background:#0a0f1c;transition:all .25s}
+  .cell.hot{border-color:var(--amber);background:#3a2e12;color:var(--amber)}
+  .cell.w{border-color:#3b6aa8;color:var(--blue)}.cell.bb{border-color:#7a5a2a;color:var(--amber)}
+.goals ol{margin:4px 0 0 18px;padding:0;font-size:13.5px;line-height:1.75;color:var(--text)}
+.goals ol li b{color:var(--amber)}
+#quiz .q{margin:0 0 8px;font-size:14px;line-height:1.55}
+#quiz .opts{display:flex;flex-direction:column;gap:6px}
+#quiz .opts button{text-align:left;background:#0b1220;border:1px solid #334155;color:var(--text);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer}
+#quiz .opts button:hover:not(:disabled){border-color:var(--teal)}
+#quiz .opts button.ok{border-color:#34d399;background:#0f2a22;color:#6ee7b7}
+#quiz .opts button.no{border-color:#f87171;background:#2a1215;color:#fca5a5}
+#quiz .why{margin:8px 0 0;font-size:13px;line-height:1.6;color:var(--text)}
+.tagrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:12px;color:var(--dim)}
+.kv .wait{grid-column:1/-1;color:var(--dim);font-size:12.5px}
+
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class=&quot;app&quot;&gt;
+&lt;div id=&quot;root&quot;&gt;&lt;/div&gt;
+
+&lt;/div&gt;
+&lt;script&gt;
+
+const $=s=&gt;document.querySelector(s), $$=s=&gt;[...document.querySelectorAll(s)];
+const RM=window.matchMedia&amp;&amp;window.matchMedia(&#x27;(prefers-reduced-motion: reduce)&#x27;).matches;
+const sleep=ms=&gt;new Promise(r=&gt;setTimeout(r,RM?Math.min(ms,80):ms));
+let busy=false, timer=null;
+function setStatus(c,m){const s=$(&#x27;#status&#x27;);s.className=&#x27;status &#x27;+c;s.innerHTML=m;}
+function setCode(h){$(&#x27;#code&#x27;).innerHTML=h;}
+function fitCanvas(c){const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;const w=Math.max(10,Math.round(r.width*d)),h=Math.max(10,Math.round(r.height*d));if(c.width!==w||c.height!==h){c.width=w;c.height=h;}const g=c.getContext(&#x27;2d&#x27;);g.setTransform(d,0,0,d,0,0);return [g,r.width,r.height];}
+function initPresets(P,stop){$(&#x27;#presets&#x27;).innerHTML=P.map(p=&gt;`&lt;button type=&quot;button&quot;&gt;${p.n}&lt;/button&gt;`).join(&#x27;&#x27;);
+  $$(&#x27;#presets button&#x27;).forEach((b,i)=&gt;b.onclick=async()=&gt;{if(busy)return;busy=true;if(stop)stop();$$(&#x27;#presets button&#x27;).forEach(x=&gt;x.classList.toggle(&#x27;active&#x27;,x===b));$(&#x27;#explain&#x27;).innerHTML=P[i].ex;try{await P[i].run();}finally{busy=false;}});}
+const esc=s=&gt;String(s).replace(/&amp;/g,&#x27;&amp;amp;&#x27;).replace(/&lt;/g,&#x27;&amp;lt;&#x27;).replace(/&gt;/g,&#x27;&amp;gt;&#x27;);
+const fmt=n=&gt;n.toLocaleString(&#x27;en-US&#x27;);
+function stopTimer(){if(timer){clearInterval(timer);timer=null;}}
+/* Day 2 · 3 공통 — 교시 흐름 (노트북 순서) + 먼저 예측 + 실측 공개 */
+const K={b:&#x27;#60a5fa&#x27;,a:&#x27;#f59e0b&#x27;,g:&#x27;#34d399&#x27;,r:&#x27;#f87171&#x27;,p:&#x27;#c084fc&#x27;,t:&#x27;#2dd4bf&#x27;,d:&#x27;#8a9bb8&#x27;,x:&#x27;#dbe4f0&#x27;,l:&#x27;#334155&#x27;,bg:&#x27;#111a2e&#x27;,z:&#x27;#1f2b45&#x27;};
+let R=false, CUR=null;
+function layout(o){document.getElementById(&#x27;root&#x27;).innerHTML=`
+&lt;h1&gt;${o.h1}&lt;/h1&gt;&lt;p class=&quot;sub&quot;&gt;${o.sub}&lt;/p&gt;
+&lt;div class=&quot;panel goals&quot;&gt;&lt;h2&gt;이 교시에서 배우는 것&lt;/h2&gt;&lt;ol&gt;${o.goals.map(g=&gt;`&lt;li&gt;${g}&lt;/li&gt;`).join(&#x27;&#x27;)}&lt;/ol&gt;&lt;/div&gt;
+&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;교시 흐름 — 노트북 순서대로 (누르면 재생)&lt;/h2&gt;&lt;div class=&quot;presets&quot; id=&quot;presets&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;div class=&quot;panel&quot;&gt;&lt;h2 id=&quot;vt&quot;&gt;그림&lt;/h2&gt;&lt;canvas id=&quot;cv&quot; style=&quot;height:${o.h||250}px&quot;&gt;&lt;/canvas&gt;&lt;/div&gt;
+&lt;div class=&quot;grid&quot;&gt;
+ &lt;div&gt;&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;🤔 먼저 예측 — 고르면 실측값이 나옵니다&lt;/h2&gt;&lt;div id=&quot;quiz&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;강사 실측 (노트북 실행 결과)&lt;/h2&gt;&lt;div class=&quot;kv&quot; id=&quot;kv&quot;&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div&gt;&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;노트북 코드&lt;/h2&gt;&lt;div class=&quot;code&quot; id=&quot;code&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;상태&lt;/h2&gt;&lt;div class=&quot;status info&quot; id=&quot;status&quot;&gt;단계를 누르세요.&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&quot;panel explain&quot; id=&quot;explain&quot;&gt;&lt;/div&gt;`;}
+function showKV(rows){$(&#x27;#kv&#x27;).innerHTML=rows.map(([k,v])=&gt;`&lt;span&gt;${k}&lt;/span&gt;&lt;b&gt;${v}&lt;/b&gt;`).join(&#x27;&#x27;);}
+function reveal(){if(!CUR||R)return;R=true;showKV(CUR.kv);setCode(CUR.code);$(&#x27;#explain&#x27;).innerHTML=CUR.ex;if(CUR.st)setStatus(CUR.st[0],CUR.st[1]);if(window.draw)draw();}
+function ask(q){const [qs,opts,ans,why]=q;
+  $(&#x27;#quiz&#x27;).innerHTML=`&lt;p class=&quot;q&quot;&gt;${qs}&lt;/p&gt;&lt;div class=&quot;opts&quot;&gt;${opts.map((o,i)=&gt;`&lt;button type=&quot;button&quot; data-i=&quot;${i}&quot;&gt;${o}&lt;/button&gt;`).join(&#x27;&#x27;)}&lt;/div&gt;&lt;p class=&quot;why&quot; hidden&gt;&lt;/p&gt;`;
+  $$(&#x27;#quiz .opts button&#x27;).forEach(b=&gt;b.onclick=()=&gt;{const i=+b.dataset.i;$$(&#x27;#quiz .opts button&#x27;).forEach((x,j)=&gt;{x.disabled=true;x.classList.toggle(&#x27;ok&#x27;,j===ans);x.classList.toggle(&#x27;no&#x27;,j===i&amp;&amp;i!==ans);});
+    const w=$(&#x27;#quiz .why&#x27;);w.hidden=false;w.innerHTML=(i===ans?&#x27;✅ 맞았습니다. &#x27;:&#x27;❌ 다시 생각해 봅시다. &#x27;)+why;reveal();});}
+function steps(P){$(&#x27;#presets&#x27;).innerHTML=P.map(p=&gt;`&lt;button type=&quot;button&quot;&gt;${p.n}&lt;/button&gt;`).join(&#x27;&#x27;);
+  $$(&#x27;#presets button&#x27;).forEach((b,i)=&gt;b.onclick=async()=&gt;{if(busy)return;busy=true;stopTimer();const p=P[i];CUR=p;R=false;
+    $$(&#x27;#presets button&#x27;).forEach(x=&gt;x.classList.toggle(&#x27;active&#x27;,x===b));$(&#x27;#vt&#x27;).textContent=p.vt||p.n;$(&#x27;#explain&#x27;).innerHTML=&#x27;&lt;p class=&quot;dim&quot;&gt;예측을 고르면 이 단계의 해설이 나타납니다.&lt;/p&gt;&#x27;;setCode(&#x27;&lt;span class=&quot;c&quot;&gt;# 예측을 고르면 이 단계의 노트북 코드가 나타납니다&lt;/span&gt;&#x27;);
+    $(&#x27;#kv&#x27;).innerHTML=&#x27;&lt;span class=&quot;wait&quot;&gt;왼쪽 위 예측을 먼저 고르세요 — 고르면 실측값이 나타납니다.&lt;/span&gt;&#x27;;setStatus(&#x27;info&#x27;,p.s0||&#x27;애니메이션을 보고 예측을 골라 보세요.&#x27;);ask(p.q);
+    try{await p.run();}finally{busy=false;}});
+  $(&#x27;#presets button&#x27;).click();}
+function cv(){const [g,W,H]=fitCanvas($(&#x27;#cv&#x27;));g.clearRect(0,0,W,H);g.textAlign=&#x27;left&#x27;;g.lineWidth=1;return [g,W,H];}
+function box(g,x,y,w,h,t,c,sub,on){g.fillStyle=on?c+&#x27;33&#x27;:K.bg;g.strokeStyle=c;g.lineWidth=on?2.5:1.2;g.beginPath();g.roundRect(x,y,w,h,7);g.fill();g.stroke();g.lineWidth=1;
+  g.fillStyle=K.x;g.font=&#x27;12px sans-serif&#x27;;g.textAlign=&#x27;center&#x27;;g.fillText(t,x+w/2,y+h/2+(sub?-3:4));if(sub){g.fillStyle=K.d;g.font=&#x27;10.5px sans-serif&#x27;;g.fillText(sub,x+w/2,y+h/2+12);}g.textAlign=&#x27;left&#x27;;}
+function arr(g,x1,y1,x2,y2,c){g.strokeStyle=c||K.d;g.fillStyle=c||K.d;g.lineWidth=1.5;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();const a=Math.atan2(y2-y1,x2-x1);g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-8*Math.cos(a-.4),y2-8*Math.sin(a-.4));g.lineTo(x2-8*Math.cos(a+.4),y2-8*Math.sin(a+.4));g.fill();g.lineWidth=1;}
+function txt(g,s,x,y,c,f,al){g.fillStyle=c||K.x;g.font=f||&#x27;12px sans-serif&#x27;;g.textAlign=al||&#x27;left&#x27;;g.fillText(s,x,y);g.textAlign=&#x27;left&#x27;;}
+function hbar(g,x,y,w,h,frac,c,label,val){g.fillStyle=K.z;g.fillRect(x,y,w,h);g.fillStyle=c;g.fillRect(x,y,Math.max(0,w*Math.min(1,frac)),h);if(label)txt(g,label,x-6,y+h/2+4,K.x,&#x27;12px sans-serif&#x27;,&#x27;right&#x27;);if(val)txt(g,val,x+w*Math.min(1,frac)+6,y+h/2+4,K.x,&#x27;12px sans-serif&#x27;);}
+async function tween(n,ms,f){for(let k=1;k&lt;=n;k++){f(k/n);await sleep(ms);}}
+window.__d1={};
+
+layout({h1:&#x27;영상에서 프레임 꺼내 첫 탐지&#x27;,sub:&#x27;1교시 노트북 순서: Step 1 제품 → Step 2 영상과 프레임 → Step 3 첫 탐지 → 직접 구현 1-1 get_frame. 🎞 worker_zone (작업 현장)&#x27;,
+ goals:[&#x27;SafetyCam Edge = 영상 입력 → &lt;b&gt;탐지&lt;/b&gt; → 판단 → 알림. 오늘은 ① ② 까지&#x27;,&#x27;영상은 &lt;b&gt;프레임&lt;/b&gt;을 빠르게 넘긴 것 — 10 FPS 면 프레임 간격 0.1초&#x27;,&#x27;&lt;b&gt;열기 → 위치 → 읽기 → 닫기&lt;/b&gt; 네 줄로 원하는 프레임을 꺼내 YOLOv8 에 넣는다&#x27;]});
+let S=0,T=0;
+function draw(){const [g,W,H]=cv();const u=W/100;
+ if(S===0){txt(g,&#x27;SafetyCam Edge — 현장 장치 안에서 보고 · 판단하고 · 알린다&#x27;,2*u,22,K.d);
+  const B=[[&#x27;① 영상 입력&#x27;,&#x27;샘플 영상&#x27;,K.b],[&#x27;② 탐지&#x27;,&#x27;YOLOv8&#x27;,K.p],[&#x27;③ 판단&#x27;,&#x27;안전모 · 구역&#x27;,K.a],[&#x27;④ 알림&#x27;,&#x27;경고 · 기록&#x27;,K.g]];
+  B.forEach(([a,b,c],i)=&gt;{if(i/4&gt;T)return;const x=2*u+i*24.5*u;box(g,x,60,20*u,60,a,c,b,i&lt;2);if(i&lt;3)arr(g,x+20*u,90,x+24.5*u,90);});
+  txt(g,T&gt;0.9?&#x27;오늘 (Day 1) = ① ② → v0.1     Day 7 = ① ~ ④ → v1.0&#x27;:&#x27;&#x27;,2*u,160,K.x,&#x27;bold 13px sans-serif&#x27;);}
+ if(S===1){txt(g,&#x27;영상 = 프레임의 연속 (10 FPS → 1초에 10장)&#x27;,2*u,22,K.d);
+  const n=Math.floor(T*8);for(let i=0;i&lt;8;i++){const x=3*u+i*11.8*u;g.strokeStyle=i&lt;=n?K.b:K.l;g.lineWidth=i===3&amp;&amp;R?3:1.2;g.strokeRect(x,55,10*u,62);g.lineWidth=1;
+   g.fillStyle=i&lt;=n?K.b+&#x27;33&#x27;:K.bg;g.fillRect(x+1,56,10*u-2,60);g.fillStyle=K.a;g.beginPath();g.arc(x+3*u+i*0.6*u,92,7,0,7);g.fill();
+   txt(g,&#x27;#&#x27;+(i*10),x+5*u,135,K.x,&#x27;12px sans-serif&#x27;,&#x27;center&#x27;);txt(g,(i).toFixed(1)+&#x27;초&#x27;,x+5*u,152,K.d,&#x27;11px sans-serif&#x27;,&#x27;center&#x27;);}
+  txt(g,R?&#x27;프레임 30 = 30 × 0.1 = 3.0초 지점&#x27;:&#x27;&#x27;,3*u,185,K.a,&#x27;bold 13px sans-serif&#x27;);}
+ if(S===2){txt(g,&#x27;프레임 하나 꺼내기 — 네 줄&#x27;,2*u,22,K.d);
+  const P=[[&#x27;① 열기&#x27;,&#x27;VideoCapture(경로)&#x27;,K.b],[&#x27;② 위치&#x27;,&#x27;set(POS_FRAMES, 30)&#x27;,K.p],[&#x27;③ 읽기&#x27;,&#x27;ok, frame = read()&#x27;,K.g],[&#x27;④ 닫기&#x27;,&#x27;release()&#x27;,K.d]];
+  P.forEach(([a,b,c],i)=&gt;{if(i/4&gt;T)return;const x=2*u+i*24.5*u;box(g,x,55,21*u,58,a,c,b,true);if(i&lt;3)arr(g,x+21*u,84,x+24.5*u,84);});
+  txt(g,T&gt;0.95?&#x27;frame.shape = (432, 768, 3)  ← (세로, 가로, 색 B·G·R)&#x27;:&#x27;&#x27;,2*u,150,K.x,&#x27;13px monospace&#x27;);
+  txt(g,R?&#x27;영상 끝을 넘으면 ok = False → get_frame 은 ValueError&#x27;:&#x27;&#x27;,2*u,180,K.a,&#x27;12.5px sans-serif&#x27;);}
+ if(S===3){txt(g,&#x27;첫 탐지 — yolo.predict(frame)[0]&#x27;,2*u,22,K.d);
+  box(g,2*u,60,22*u,80,&#x27;프레임&#x27;,&#x27;#60a5fa&#x27;,&#x27;768×432&#x27;,true);arr(g,24*u,100,32*u,100);
+  box(g,32*u,60,22*u,80,&#x27;YOLOv8n&#x27;,&#x27;#c084fc&#x27;,&#x27;사전학습 (COCO)&#x27;,T&gt;0.3);arr(g,54*u,100,62*u,100);
+  if(T&gt;0.6){g.strokeStyle=K.r;g.lineWidth=2.5;g.strokeRect(66*u,52,12*u,96);g.lineWidth=1;g.fillStyle=K.r;g.fillRect(66*u,36,18*u,16);txt(g,&#x27;person 0.85&#x27;,67*u,48,&#x27;#fff&#x27;,&#x27;11px sans-serif&#x27;);}
+  txt(g,R?&#x27;안전모라는 이름은 없다 — COCO 80 클래스에 없어서 (Day 2 에 학습)&#x27;:&#x27;&#x27;,2*u,185,K.a,&#x27;12.5px sans-serif&#x27;);}
+}
+async function play(s,ms,n){S=s;await tween(n||20,ms||70,t=&gt;{T=t;draw();});}
+
+steps([
+ {n:&#x27;① 제품 — SafetyCam Edge&#x27;,vt:&#x27;네 단계&#x27;,run:()=&gt;play(0,220,5),
+  q:[&#x27;오늘 (Day 1) 만드는 v0.1 은 네 단계 중 어디까지일까요?&#x27;,[&#x27;① 영상 입력까지&#x27;,&#x27;① 영상 입력 → ② 탐지까지&#x27;,&#x27;① ~ ④ 전부&#x27;],1,&#x27;오늘은 영상을 읽어 사람을 찾고 (탐지), 상자를 그린 결과 영상과 처리 시간을 남기는 v0.1 까지입니다. 판단 · 알림은 Day 6 에 더합니다.&#x27;],
+  kv:[[&#x27;오늘&#x27;,&#x27;v0.1 — 사람 탐지 · 결과 영상 · 처리 시간&#x27;],[&#x27;Day 7&#x27;,&#x27;v1.0&#x27;],[&#x27;목표&#x27;,&#x27;Jetson 에서 15 FPS 이상&#x27;]],st:[&#x27;info&#x27;,&#x27;7일 동안 한 제품을 조금씩&#x27;],
+  code:`&lt;span class=&quot;c&quot;&gt;# 예제 1-A — 제품 저장소 폴더&lt;/span&gt;\nfor sub in [&quot;safetycam&quot;, &quot;outputs&quot;]:\n    (PROJ / sub).mkdir(parents=True, exist_ok=True)`,
+  ex:&#x27;&lt;p&gt;영상을 서버로 보내지 않고 &lt;b&gt;현장 장치 안에서&lt;/b&gt; 처리하는 것이 Edge AI 입니다. 반응이 빠르고 얼굴이 담긴 영상이 밖으로 나가지 않습니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;② 영상 = 프레임&#x27;,vt:&#x27;FPS 와 시간&#x27;,run:()=&gt;play(1,160,8),
+  q:[&#x27;10 FPS 영상에서 30번 프레임은 영상의 몇 초 지점일까요?&#x27;,[&#x27;0.3초&#x27;,&#x27;3.0초&#x27;,&#x27;30초&#x27;],1,&#x27;10 FPS = 1초에 10장 → 한 장 간격 0.1초. 30 × 0.1 = 3.0초 입니다.&#x27;],
+  kv:[[&#x27;FPS&#x27;,&#x27;frames per second&#x27;],[&#x27;간격&#x27;,&#x27;1 ÷ 10 = 0.1초&#x27;],[&#x27;30번 프레임&#x27;,&#x27;3.0초&#x27;]],st:[&#x27;ok&#x27;,&#x27;프레임 번호 × 간격 = 시간&#x27;],
+  code:`cap = cv2.VideoCapture(VIDEOS[&quot;worker_zone&quot;])\nprint(cap.get(cv2.CAP_PROP_FPS))   &lt;span class=&quot;c&quot;&gt;# 10.0&lt;/span&gt;`,
+  ex:&#x27;&lt;p&gt;오늘 쓰는 일곱 개 영상은 모두 768×432 · 10 FPS 로 맞춰 두었습니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;③ 네 줄로 꺼내기&#x27;,vt:&#x27;열기 → 위치 → 읽기 → 닫기&#x27;,run:()=&gt;play(2,180,8),
+  q:[&#x27;ok, frame = cap.read() 에서 영상이 끝나 더 읽을 게 없으면?&#x27;,[&#x27;ok 는 False, frame 은 None&#x27;,&#x27;오류가 난다&#x27;,&#x27;마지막 프레임을 다시 준다&#x27;],0,&#x27;read() 는 실패해도 오류를 내지 않고 ok=False 를 돌려줍니다. 그래서 직접 구현 1-1 get_frame 에서 ok 를 확인해 ValueError 를 일으킵니다.&#x27;],
+  kv:[[&#x27;frame.shape&#x27;,&#x27;(432, 768, 3)&#x27;],[&#x27;색 순서&#x27;,&#x27;B, G, R&#x27;],[&#x27;자료형&#x27;,&#x27;uint8 (0 ~ 255)&#x27;]],st:[&#x27;ok&#x27;,&#x27;ok 를 꼭 확인한다&#x27;],
+  code:`def get_frame(video_path, index):\n    cap = cv2.VideoCapture(video_path)\n    cap.set(cv2.CAP_PROP_POS_FRAMES, index)\n    ok, frame = cap.read()\n    cap.release()\n    &lt;span class=&quot;hl&quot;&gt;if not ok:\n        raise ValueError(...)&lt;/span&gt;\n    return frame`,
+  ex:&#x27;&lt;p&gt;직접 구현 1-1 의 &lt;b&gt;get_frame&lt;/b&gt; 은 2 ~ 4교시에서 계속 씁니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;④ 첫 탐지&#x27;,vt:&#x27;predict 한 줄&#x27;,run:()=&gt;play(3,150,10),
+  q:[&#x27;사전학습 YOLOv8n 이 작업자의 안전모를 &quot;helmet&quot; 으로 찾지 못하는 이유는?&#x27;,[&#x27;프레임이 너무 작아서&#x27;,&#x27;COCO 80 클래스에 안전모가 없어서&#x27;,&#x27;conf 가 너무 높아서&#x27;],1,&#x27;COCO 는 일상 사진 80가지 물체로 학습한 데이터입니다. 안전모는 배운 적이 없으므로 Day 2 에 직접 학습시킵니다.&#x27;],
+  kv:[[&#x27;찾은 것&#x27;,&#x27;person 1명 · 0.85&#x27;],[&#x27;클래스 수&#x27;,&#x27;80 (COCO)&#x27;],[&#x27;helmet&#x27;,&#x27;없음 → Day 2&#x27;]],st:[&#x27;info&#x27;,&#x27;사람은 찾고 안전모는 모른다&#x27;],
+  code:`r = yolo.predict(frame, verbose=False)&lt;span class=&quot;hl&quot;&gt;[0]&lt;/span&gt;   &lt;span class=&quot;c&quot;&gt;# 이미지 1장 → 결과 1개&lt;/span&gt;\nshow(r.plot())`,
+  ex:&#x27;&lt;p&gt;predict 의 결과는 리스트입니다 (이미지 여러 장을 넣을 수 있어서). 한 장을 넣었으므로 &lt;code&gt;[0]&lt;/code&gt; 으로 꺼냅니다.&lt;/p&gt;&#x27;},
+]);
+
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe></section>
+<section class="lesson" id="d1-2" data-title="D1-2 YOLOv8 의 구조와 크기"><iframe title="D1-2 YOLOv8 의 구조와 크기" loading="lazy" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;ko&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;UTF-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot;&gt;
+&lt;title&gt;YOLOv8 의 구조와 크기 — YOLOv8 Edge Day 1&lt;/title&gt;
+&lt;style&gt;
+  :root{--bg:#0b1220;--panel:#111a2e;--line:#1f2b45;--text:#dbe4f0;--dim:#8a9bb8;--amber:#f5b942;--teal:#2dd4bf;--blue:#60a5fa;--green:#4ade80;--red:#f87171;--purple:#c084fc;--mono:&quot;Consolas&quot;,&quot;D2Coding&quot;,&quot;JetBrains Mono&quot;,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:&quot;Pretendard&quot;,&quot;Noto Sans KR&quot;,&quot;Segoe UI&quot;,sans-serif;font-size:15px;line-height:1.55}
+  .app{max-width:1100px;margin:0 auto;padding:22px 20px 40px}
+  @media(max-width:520px){.app{padding:16px 12px 30px}}
+  h1{color:var(--amber);font-size:24px;margin:0 0 6px}
+  .sub{color:var(--dim);margin:0 0 14px}
+  .sub code,.explain code,.note code{font-family:var(--mono);color:var(--blue)}
+  .pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .pill{border:1px solid;border-radius:999px;padding:4px 12px;font-size:13px;font-family:var(--mono);max-width:100%;overflow-wrap:anywhere}
+  .pill.teal{color:var(--teal);border-color:var(--teal)}.pill.amber{color:var(--amber);border-color:var(--amber)}.pill.blue{color:var(--blue);border-color:var(--blue)}.pill.red{color:var(--red);border-color:var(--red)}.pill.green{color:var(--green);border-color:var(--green)}.pill.purple{color:var(--purple);border-color:var(--purple)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px;min-width:0}
+  @media(max-width:520px){.panel{padding:12px 10px}}
+  .panel h2{font-size:14px;color:var(--dim);margin:0 0 10px;font-weight:600}
+  .presets{display:flex;flex-wrap:wrap;gap:8px}
+  button{background:#172239;border:1px solid #2a3a5c;color:var(--text);border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  button:hover{border-color:var(--amber)}button.active{background:#3a2e12;border-color:var(--amber);color:var(--amber)}
+  button.run{background:#123d33;border-color:var(--teal);color:var(--teal);font-weight:700}
+  button.sel{background:#123d33;border-color:var(--teal);color:var(--teal)}
+  button:disabled{opacity:.4;cursor:default}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  .grid{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .grid&gt;*{min-width:0}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.two{grid-template-columns:1fr}}
+  .two&gt;*{min-width:0}
+  canvas{width:100%;display:block;background:#0a0f1c;border:1px solid var(--line);border-radius:8px}
+  svg{max-width:100%}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+  .lab{font-size:13px;color:var(--dim)}
+  .sl{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;margin:8px 0}
+  .sl label{color:var(--amber);width:70px;flex:none}
+  .sl input{flex:1;min-width:60px;accent-color:var(--amber)}
+  .sl output{width:64px;text-align:right;flex:none}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-family:var(--mono);font-size:13.5px}
+  .kv span:nth-child(odd){color:var(--dim)}
+  .kv b{font-weight:600;overflow-wrap:anywhere}
+  .code{font-family:var(--mono);background:#0a0f1c;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px;white-space:pre-wrap;min-height:64px;overflow-wrap:anywhere}
+  .code .g{color:var(--green)}.code .e{color:var(--red)}.code .c{color:#5d7292}.code .a{color:var(--amber)}.code .b{color:var(--blue)}.code .t{color:var(--teal)}
+  .code .hl{background:#3a2e12;color:var(--amber);border-radius:3px;padding:0 2px}
+  .status{border-radius:8px;padding:10px 12px;font-size:14px;border:1px solid var(--line);min-height:44px;overflow-wrap:anywhere;white-space:pre-line}
+  .status.ok{border-color:var(--green);color:var(--green);background:#0d2216}.status.info{border-color:var(--teal);color:var(--teal);background:#0f2a27}.status.warn{border-color:var(--red);color:var(--red);background:#2a1212}
+  .explain p{margin:6px 0}.explain b.teal{color:var(--teal)}.explain b.amber{color:var(--amber)}.explain b.green{color:var(--green)}.explain b.red{color:var(--red)}.explain b.blue{color:var(--blue)}.explain b.purple{color:var(--purple)}
+  table.tt{border-collapse:collapse;font-family:var(--mono);font-size:13px;width:100%}
+  table.tt th,table.tt td{border:1px solid var(--line);padding:4px 6px;text-align:center}
+  table.tt th{color:var(--dim);font-weight:600;background:#0e1628}
+  table.tt tr.cur td{background:#2a2210}
+  .ok1{color:var(--green)}.bad1{color:var(--red)}.dim{color:var(--dim)}
+  .scroll{overflow-x:auto;max-width:100%}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  .note{font-size:12.5px;color:var(--dim);border-left:3px solid var(--amber);padding:4px 10px;margin-top:10px}
+  .chk{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--dim)}
+  .chk input{accent-color:var(--amber)}
+  .ctl button{font-family:var(--mono)}
+  input[type=number],input.num,select{background:#0a0f1c;border:1px solid #2a3a5c;color:var(--text);border-radius:6px;padding:4px 6px;font-family:var(--mono);font-size:13px;width:74px}
+  select{width:auto}
+  .seg{display:inline-flex;flex-wrap:wrap;gap:4px}
+  .seg button{padding:5px 10px}
+  .mono{font-family:var(--mono)}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .arr{color:var(--dim);font-family:var(--mono);flex:none}
+  .fb{border:1px solid #2a3a5c;border-radius:8px;padding:7px 10px;background:#0a0f1c;font-family:var(--mono);font-size:13px;transition:all .3s;min-width:0;overflow-wrap:anywhere}
+  .fb small{display:block;color:var(--dim);font-size:11.5px;font-family:inherit}
+  .fb.hot{border-color:var(--amber);background:#3a2e12;color:var(--amber);box-shadow:0 0 0 2px #f5b94233}
+  .fb.done{border-color:var(--teal);color:var(--teal)}
+  .fb.bad{border-color:var(--red);color:var(--red);background:#2a1212}
+  .fb.off{opacity:.35}
+  .cells{display:flex;flex-wrap:wrap;gap:4px}
+  .cell{min-width:38px;height:30px;padding:0 6px;border:1px solid #2a3a5c;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:13px;background:#0a0f1c;transition:all .25s}
+  .cell.hot{border-color:var(--amber);background:#3a2e12;color:var(--amber)}
+  .cell.w{border-color:#3b6aa8;color:var(--blue)}.cell.bb{border-color:#7a5a2a;color:var(--amber)}
+.goals ol{margin:4px 0 0 18px;padding:0;font-size:13.5px;line-height:1.75;color:var(--text)}
+.goals ol li b{color:var(--amber)}
+#quiz .q{margin:0 0 8px;font-size:14px;line-height:1.55}
+#quiz .opts{display:flex;flex-direction:column;gap:6px}
+#quiz .opts button{text-align:left;background:#0b1220;border:1px solid #334155;color:var(--text);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer}
+#quiz .opts button:hover:not(:disabled){border-color:var(--teal)}
+#quiz .opts button.ok{border-color:#34d399;background:#0f2a22;color:#6ee7b7}
+#quiz .opts button.no{border-color:#f87171;background:#2a1215;color:#fca5a5}
+#quiz .why{margin:8px 0 0;font-size:13px;line-height:1.6;color:var(--text)}
+.tagrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:12px;color:var(--dim)}
+.kv .wait{grid-column:1/-1;color:var(--dim);font-size:12.5px}
+
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class=&quot;app&quot;&gt;
+&lt;div id=&quot;root&quot;&gt;&lt;/div&gt;
+
+&lt;/div&gt;
+&lt;script&gt;
+
+const $=s=&gt;document.querySelector(s), $$=s=&gt;[...document.querySelectorAll(s)];
+const RM=window.matchMedia&amp;&amp;window.matchMedia(&#x27;(prefers-reduced-motion: reduce)&#x27;).matches;
+const sleep=ms=&gt;new Promise(r=&gt;setTimeout(r,RM?Math.min(ms,80):ms));
+let busy=false, timer=null;
+function setStatus(c,m){const s=$(&#x27;#status&#x27;);s.className=&#x27;status &#x27;+c;s.innerHTML=m;}
+function setCode(h){$(&#x27;#code&#x27;).innerHTML=h;}
+function fitCanvas(c){const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;const w=Math.max(10,Math.round(r.width*d)),h=Math.max(10,Math.round(r.height*d));if(c.width!==w||c.height!==h){c.width=w;c.height=h;}const g=c.getContext(&#x27;2d&#x27;);g.setTransform(d,0,0,d,0,0);return [g,r.width,r.height];}
+function initPresets(P,stop){$(&#x27;#presets&#x27;).innerHTML=P.map(p=&gt;`&lt;button type=&quot;button&quot;&gt;${p.n}&lt;/button&gt;`).join(&#x27;&#x27;);
+  $$(&#x27;#presets button&#x27;).forEach((b,i)=&gt;b.onclick=async()=&gt;{if(busy)return;busy=true;if(stop)stop();$$(&#x27;#presets button&#x27;).forEach(x=&gt;x.classList.toggle(&#x27;active&#x27;,x===b));$(&#x27;#explain&#x27;).innerHTML=P[i].ex;try{await P[i].run();}finally{busy=false;}});}
+const esc=s=&gt;String(s).replace(/&amp;/g,&#x27;&amp;amp;&#x27;).replace(/&lt;/g,&#x27;&amp;lt;&#x27;).replace(/&gt;/g,&#x27;&amp;gt;&#x27;);
+const fmt=n=&gt;n.toLocaleString(&#x27;en-US&#x27;);
+function stopTimer(){if(timer){clearInterval(timer);timer=null;}}
+/* Day 2 · 3 공통 — 교시 흐름 (노트북 순서) + 먼저 예측 + 실측 공개 */
+const K={b:&#x27;#60a5fa&#x27;,a:&#x27;#f59e0b&#x27;,g:&#x27;#34d399&#x27;,r:&#x27;#f87171&#x27;,p:&#x27;#c084fc&#x27;,t:&#x27;#2dd4bf&#x27;,d:&#x27;#8a9bb8&#x27;,x:&#x27;#dbe4f0&#x27;,l:&#x27;#334155&#x27;,bg:&#x27;#111a2e&#x27;,z:&#x27;#1f2b45&#x27;};
+let R=false, CUR=null;
+function layout(o){document.getElementById(&#x27;root&#x27;).innerHTML=`
+&lt;h1&gt;${o.h1}&lt;/h1&gt;&lt;p class=&quot;sub&quot;&gt;${o.sub}&lt;/p&gt;
+&lt;div class=&quot;panel goals&quot;&gt;&lt;h2&gt;이 교시에서 배우는 것&lt;/h2&gt;&lt;ol&gt;${o.goals.map(g=&gt;`&lt;li&gt;${g}&lt;/li&gt;`).join(&#x27;&#x27;)}&lt;/ol&gt;&lt;/div&gt;
+&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;교시 흐름 — 노트북 순서대로 (누르면 재생)&lt;/h2&gt;&lt;div class=&quot;presets&quot; id=&quot;presets&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;div class=&quot;panel&quot;&gt;&lt;h2 id=&quot;vt&quot;&gt;그림&lt;/h2&gt;&lt;canvas id=&quot;cv&quot; style=&quot;height:${o.h||250}px&quot;&gt;&lt;/canvas&gt;&lt;/div&gt;
+&lt;div class=&quot;grid&quot;&gt;
+ &lt;div&gt;&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;🤔 먼저 예측 — 고르면 실측값이 나옵니다&lt;/h2&gt;&lt;div id=&quot;quiz&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;강사 실측 (노트북 실행 결과)&lt;/h2&gt;&lt;div class=&quot;kv&quot; id=&quot;kv&quot;&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div&gt;&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;노트북 코드&lt;/h2&gt;&lt;div class=&quot;code&quot; id=&quot;code&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;상태&lt;/h2&gt;&lt;div class=&quot;status info&quot; id=&quot;status&quot;&gt;단계를 누르세요.&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&quot;panel explain&quot; id=&quot;explain&quot;&gt;&lt;/div&gt;`;}
+function showKV(rows){$(&#x27;#kv&#x27;).innerHTML=rows.map(([k,v])=&gt;`&lt;span&gt;${k}&lt;/span&gt;&lt;b&gt;${v}&lt;/b&gt;`).join(&#x27;&#x27;);}
+function reveal(){if(!CUR||R)return;R=true;showKV(CUR.kv);setCode(CUR.code);$(&#x27;#explain&#x27;).innerHTML=CUR.ex;if(CUR.st)setStatus(CUR.st[0],CUR.st[1]);if(window.draw)draw();}
+function ask(q){const [qs,opts,ans,why]=q;
+  $(&#x27;#quiz&#x27;).innerHTML=`&lt;p class=&quot;q&quot;&gt;${qs}&lt;/p&gt;&lt;div class=&quot;opts&quot;&gt;${opts.map((o,i)=&gt;`&lt;button type=&quot;button&quot; data-i=&quot;${i}&quot;&gt;${o}&lt;/button&gt;`).join(&#x27;&#x27;)}&lt;/div&gt;&lt;p class=&quot;why&quot; hidden&gt;&lt;/p&gt;`;
+  $$(&#x27;#quiz .opts button&#x27;).forEach(b=&gt;b.onclick=()=&gt;{const i=+b.dataset.i;$$(&#x27;#quiz .opts button&#x27;).forEach((x,j)=&gt;{x.disabled=true;x.classList.toggle(&#x27;ok&#x27;,j===ans);x.classList.toggle(&#x27;no&#x27;,j===i&amp;&amp;i!==ans);});
+    const w=$(&#x27;#quiz .why&#x27;);w.hidden=false;w.innerHTML=(i===ans?&#x27;✅ 맞았습니다. &#x27;:&#x27;❌ 다시 생각해 봅시다. &#x27;)+why;reveal();});}
+function steps(P){$(&#x27;#presets&#x27;).innerHTML=P.map(p=&gt;`&lt;button type=&quot;button&quot;&gt;${p.n}&lt;/button&gt;`).join(&#x27;&#x27;);
+  $$(&#x27;#presets button&#x27;).forEach((b,i)=&gt;b.onclick=async()=&gt;{if(busy)return;busy=true;stopTimer();const p=P[i];CUR=p;R=false;
+    $$(&#x27;#presets button&#x27;).forEach(x=&gt;x.classList.toggle(&#x27;active&#x27;,x===b));$(&#x27;#vt&#x27;).textContent=p.vt||p.n;$(&#x27;#explain&#x27;).innerHTML=&#x27;&lt;p class=&quot;dim&quot;&gt;예측을 고르면 이 단계의 해설이 나타납니다.&lt;/p&gt;&#x27;;setCode(&#x27;&lt;span class=&quot;c&quot;&gt;# 예측을 고르면 이 단계의 노트북 코드가 나타납니다&lt;/span&gt;&#x27;);
+    $(&#x27;#kv&#x27;).innerHTML=&#x27;&lt;span class=&quot;wait&quot;&gt;왼쪽 위 예측을 먼저 고르세요 — 고르면 실측값이 나타납니다.&lt;/span&gt;&#x27;;setStatus(&#x27;info&#x27;,p.s0||&#x27;애니메이션을 보고 예측을 골라 보세요.&#x27;);ask(p.q);
+    try{await p.run();}finally{busy=false;}});
+  $(&#x27;#presets button&#x27;).click();}
+function cv(){const [g,W,H]=fitCanvas($(&#x27;#cv&#x27;));g.clearRect(0,0,W,H);g.textAlign=&#x27;left&#x27;;g.lineWidth=1;return [g,W,H];}
+function box(g,x,y,w,h,t,c,sub,on){g.fillStyle=on?c+&#x27;33&#x27;:K.bg;g.strokeStyle=c;g.lineWidth=on?2.5:1.2;g.beginPath();g.roundRect(x,y,w,h,7);g.fill();g.stroke();g.lineWidth=1;
+  g.fillStyle=K.x;g.font=&#x27;12px sans-serif&#x27;;g.textAlign=&#x27;center&#x27;;g.fillText(t,x+w/2,y+h/2+(sub?-3:4));if(sub){g.fillStyle=K.d;g.font=&#x27;10.5px sans-serif&#x27;;g.fillText(sub,x+w/2,y+h/2+12);}g.textAlign=&#x27;left&#x27;;}
+function arr(g,x1,y1,x2,y2,c){g.strokeStyle=c||K.d;g.fillStyle=c||K.d;g.lineWidth=1.5;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();const a=Math.atan2(y2-y1,x2-x1);g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-8*Math.cos(a-.4),y2-8*Math.sin(a-.4));g.lineTo(x2-8*Math.cos(a+.4),y2-8*Math.sin(a+.4));g.fill();g.lineWidth=1;}
+function txt(g,s,x,y,c,f,al){g.fillStyle=c||K.x;g.font=f||&#x27;12px sans-serif&#x27;;g.textAlign=al||&#x27;left&#x27;;g.fillText(s,x,y);g.textAlign=&#x27;left&#x27;;}
+function hbar(g,x,y,w,h,frac,c,label,val){g.fillStyle=K.z;g.fillRect(x,y,w,h);g.fillStyle=c;g.fillRect(x,y,Math.max(0,w*Math.min(1,frac)),h);if(label)txt(g,label,x-6,y+h/2+4,K.x,&#x27;12px sans-serif&#x27;,&#x27;right&#x27;);if(val)txt(g,val,x+w*Math.min(1,frac)+6,y+h/2+4,K.x,&#x27;12px sans-serif&#x27;);}
+async function tween(n,ms,f){for(let k=1;k&lt;=n;k++){f(k/n);await sleep(ms);}}
+window.__d1={};
+
+layout({h1:&#x27;YOLOv8 의 구조와 크기&#x27;,sub:&#x27;2교시 노트북 순서: Step 1 탐지 결과 읽기 → Step 2 세 부분 → Step 3 n vs s → 직접 구현 2-1 measure. 🎞 street_mix (주차장)&#x27;,
+ goals:[&#x27;탐지 결과 하나 = &lt;b&gt;상자 (x1, y1, x2, y2) · 클래스 · 점수&lt;/b&gt;&#x27;,&#x27;&lt;b&gt;Backbone&lt;/b&gt; 특징 뽑기 → &lt;b&gt;Neck&lt;/b&gt; 섞기 → &lt;b&gt;Head&lt;/b&gt; 답 내기&#x27;,&#x27;n 은 s 보다 파라미터 3.5배 적다 → Edge 는 &lt;b&gt;n 부터&lt;/b&gt;&#x27;]});
+let S=0,T=0;
+function draw(){const [g,W,H]=cv();const u=W/100;
+ if(S===0){txt(g,&#x27;탐지 결과 하나 = 상자 · 클래스 · 점수&#x27;,2*u,22,K.d);
+  const D=[[&#x27;car&#x27;,0.91,8,60,26,58,K.b],[&#x27;person&#x27;,0.88,40,48,10,90,K.r],[&#x27;bicycle&#x27;,0.62,56,92,16,48,K.g]];
+  D.forEach(([n,s,x,y,w,h,c],i)=&gt;{if(i/3&gt;T)return;g.strokeStyle=c;g.lineWidth=2.5;g.strokeRect(x*u,y,w*u,h);g.lineWidth=1;g.fillStyle=c;g.fillRect(x*u,y-16,(n.length*0.9+5)*u,16);txt(g,`${n} ${s}`,x*u+3,y-4,&#x27;#0b1220&#x27;,&#x27;11px sans-serif&#x27;);});
+  if(R){txt(g,&#x27;(x1, y1)&#x27;,40*u-4,44,K.a,&#x27;11px sans-serif&#x27;,&#x27;right&#x27;);txt(g,&#x27;(x2, y2)&#x27;,50*u+4,152,K.a,&#x27;11px sans-serif&#x27;);}
+  txt(g,&#x27;클래스 80가지 중 하나 · 점수 0 ~ 1&#x27;,76*u,80,K.x);txt(g,&#x27;좌표 단위 = 픽셀&#x27;,76*u,104,K.x);}
+ if(S===1){txt(g,&#x27;Backbone — 사진을 줄이며 특징을 찾는다&#x27;,2*u,22,K.d);
+  const Z=[640,320,160,80,40,20];Z.forEach((z,i)=&gt;{if(i/6&gt;T)return;const s=Math.max(10,z/640*120);const x=3*u+i*15.5*u;g.fillStyle=i&lt;3?K.b+&#x27;55&#x27;:K.p+&#x27;77&#x27;;g.fillRect(x,40+(120-s)/2,s,s);g.strokeStyle=i&lt;3?K.b:K.p;g.strokeRect(x,40+(120-s)/2,s,s);txt(g,z+&#x27;&#x27;,x+s/2,178,K.x,&#x27;12px sans-serif&#x27;,&#x27;center&#x27;);});
+  txt(g,R?&#x27;앞쪽: 선 · 모서리 (작은 특징)   뒤쪽: 사람 모양 (큰 특징)&#x27;:&#x27;&#x27;,3*u,200,K.a,&#x27;12.5px sans-serif&#x27;);}
+ if(S===2){txt(g,&#x27;Backbone → Neck → Head&#x27;,2*u,22,K.d);
+  const P=[[&#x27;Backbone&#x27;,&#x27;특징 뽑기&#x27;,&#x27;1.27 M&#x27;,K.b],[&#x27;Neck&#x27;,&#x27;크기 다른 특징 섞기&#x27;,&#x27;0.99 M&#x27;,K.a],[&#x27;Head&#x27;,&#x27;칸마다 상자 · 점수&#x27;,&#x27;0.90 M&#x27;,K.g]];
+  P.forEach(([a,b,m,c],i)=&gt;{if(i/3&gt;T)return;const x=3*u+i*32*u;box(g,x,55,26*u,66,a,c,b,true);if(i&lt;2)arr(g,x+26*u,88,x+32*u,88);txt(g,R?m+&#x27; params&#x27;:&#x27;&#x27;,x+13*u,145,K.x,&#x27;12px sans-serif&#x27;,&#x27;center&#x27;);});
+  txt(g,T&gt;0.95?&#x27;한 번에 (1-stage) 답을 낸다 → 빠르다 → Edge 에 알맞다&#x27;:&#x27;&#x27;,3*u,185,K.x,&#x27;13px sans-serif&#x27;);}
+ if(S===3){txt(g,&#x27;YOLOv8n vs YOLOv8s&#x27;,2*u,22,K.d);
+  const rows=[[&#x27;파라미터 (M)&#x27;,3.16,11.17,12],[&#x27;GFLOPs&#x27;,8.9,28.8,30],[&#x27;CPU 추론 (ms)&#x27;,68,188,200]];
+  rows.forEach(([l,a,b,m],i)=&gt;{const y=48+i*52;hbar(g,26*u,y,60*u,16,a/m*T,K.g,l,&#x27;n &#x27;+a);hbar(g,26*u,y+19,60*u,16,b/m*T,K.r,&#x27;&#x27;,&#x27;s &#x27;+b);});}
+}
+async function play(s,ms,n){S=s;await tween(n||20,ms||70,t=&gt;{T=t;draw();});}
+
+steps([
+ {n:&#x27;① 탐지 결과 읽기&#x27;,vt:&#x27;상자 · 클래스 · 점수&#x27;,run:()=&gt;play(0,200,6),
+  q:[&#x27;상자 좌표 (x1, y1) 은 상자의 어디일까요?&#x27;,[&#x27;가운데&#x27;,&#x27;왼쪽 위 꼭짓점&#x27;,&#x27;오른쪽 아래 꼭짓점&#x27;],1,&#x27;xyxy 형식은 (x1, y1) = 왼쪽 위, (x2, y2) = 오른쪽 아래 꼭짓점입니다.&#x27;],
+  kv:[[&#x27;클래스 수&#x27;,&#x27;80&#x27;],[&#x27;점수&#x27;,&#x27;0 ~ 1&#x27;],[&#x27;좌표&#x27;,&#x27;픽셀 · xyxy&#x27;]],st:[&#x27;ok&#x27;,&#x27;결과 = 상자 + 클래스 + 점수&#x27;],
+  code:`for box, c, s in zip(r.boxes.xyxy, r.boxes.cls, r.boxes.conf):\n    print(r.names[int(c)], float(s), box)`,
+  ex:&#x27;&lt;p&gt;주차장 영상에는 사람 · 자동차 · 자전거가 함께 나옵니다. YOLOv8n 은 셋을 모두 구분합니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;② Backbone&#x27;,vt:&#x27;줄이며 특징 찾기&#x27;,run:()=&gt;play(1,180,8),
+  q:[&#x27;Backbone 이 사진을 640 → 20 까지 줄이는 동안 일어나는 일은?&#x27;,[&#x27;정보를 버려서 정확도가 떨어진다&#x27;,&#x27;작은 특징에서 큰 특징 (사람 모양) 으로 점점 넓게 본다&#x27;,&#x27;색을 흑백으로 바꾼다&#x27;],1,&#x27;줄일수록 칸 하나가 더 넓은 영역을 봅니다. 앞쪽은 선 · 모서리, 뒤쪽은 사람 모양 같은 큰 특징을 찾습니다.&#x27;],
+  kv:[[&#x27;입력&#x27;,&#x27;640 × 640&#x27;],[&#x27;가장 작은 지도&#x27;,&#x27;20 × 20&#x27;],[&#x27;배율&#x27;,&#x27;1/32&#x27;]],st:[&#x27;info&#x27;,&#x27;줄일수록 넓게 본다&#x27;],
+  code:`&lt;span class=&quot;c&quot;&gt;# Backbone 의 마지막 지도: 640 ÷ 32 = 20&lt;/span&gt;`,
+  ex:&#x27;&lt;p&gt;3교시의 격자 80 · 40 · 20 이 바로 이 지도들 (1/8 · 1/16 · 1/32) 입니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;③ Neck · Head&#x27;,vt:&#x27;섞고 답 내기&#x27;,run:()=&gt;play(2,220,6),
+  q:[&#x27;Neck 이 큰 지도와 작은 지도를 섞는 이유는?&#x27;,[&#x27;계산을 줄이려고&#x27;,&#x27;작은 물체 · 큰 물체를 모두 잘 찾으려고&#x27;,&#x27;색을 보정하려고&#x27;],1,&#x27;작은 지도는 &quot;무엇인지&quot;, 큰 지도는 &quot;정확히 어디인지&quot; 를 잘 압니다. 섞어야 멀리 있는 작은 사람도, 가까운 큰 사람도 잘 찾습니다.&#x27;],
+  kv:[[&#x27;Backbone&#x27;,&#x27;1.27 M&#x27;],[&#x27;Neck&#x27;,&#x27;0.99 M&#x27;],[&#x27;Head&#x27;,&#x27;0.90 M&#x27;],[&#x27;합계&#x27;,&#x27;3,157,200&#x27;]],st:[&#x27;ok&#x27;,&#x27;세 부분 합 = 3.16 M&#x27;],
+  code:`n_params = sum(p.&lt;span class=&quot;hl&quot;&gt;numel&lt;/span&gt;() for p in base.model.parameters())   &lt;span class=&quot;c&quot;&gt;# 빈칸 2&lt;/span&gt;`,
+  ex:&#x27;&lt;p&gt;Head 는 지도의 칸마다 &quot;상자 크기 · 클래스별 점수&quot; 를 예측합니다 — 3교시의 후보 8,400개입니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;④ n vs s&#x27;,vt:&#x27;크기 비교&#x27;,run:()=&gt;play(3,60,20),
+  q:[&#x27;s 는 n 보다 파라미터가 약 3.5배 많습니다. Edge 첫 선택은?&#x27;,[&#x27;s — 더 정확하니까&#x27;,&#x27;n — 가볍고 빨라서, 부족하면 그때 키운다&#x27;,&#x27;x — 가장 정확하니까&#x27;],1,&#x27;Edge 는 속도 예산 (15 FPS) 이 먼저입니다. 가장 작은 n 으로 시작해 정확도가 모자랄 때만 키웁니다.&#x27;],
+  kv:[[&#x27;n&#x27;,&#x27;3.16 M · 8.9 GFLOPs&#x27;],[&#x27;s&#x27;,&#x27;11.17 M · 28.8 GFLOPs&#x27;],[&#x27;CPU 실측&#x27;,&#x27;68 ms vs 188 ms&#x27;]],st:[&#x27;ok&#x27;,&#x27;Edge 는 n 부터&#x27;],
+  code:`def measure(model_path, frame):\n    ...\n    for _ in range(3): m.predict(frame)          &lt;span class=&quot;c&quot;&gt;# warm-up&lt;/span&gt;\n    ... times.append(r.speed[&quot;inference&quot;])\n    return {..., &quot;infer_ms&quot;: float(&lt;span class=&quot;hl&quot;&gt;np.median&lt;/span&gt;(times))}`,
+  ex:&#x27;&lt;p&gt;직접 구현 2-1 에서 warm-up 3번 후 5번 재고 &lt;b&gt;중앙값&lt;/b&gt; 을 씁니다. 실제 배율은 CPU · GPU 에 따라 다릅니다.&lt;/p&gt;&#x27;},
+]);
+
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe></section>
+<section class="lesson" id="d1-3" data-title="D1-3 모델의 출력 읽기"><iframe title="D1-3 모델의 출력 읽기" loading="lazy" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;ko&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;UTF-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot;&gt;
+&lt;title&gt;모델의 출력 읽기 — YOLOv8 Edge Day 1&lt;/title&gt;
+&lt;style&gt;
+  :root{--bg:#0b1220;--panel:#111a2e;--line:#1f2b45;--text:#dbe4f0;--dim:#8a9bb8;--amber:#f5b942;--teal:#2dd4bf;--blue:#60a5fa;--green:#4ade80;--red:#f87171;--purple:#c084fc;--mono:&quot;Consolas&quot;,&quot;D2Coding&quot;,&quot;JetBrains Mono&quot;,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:&quot;Pretendard&quot;,&quot;Noto Sans KR&quot;,&quot;Segoe UI&quot;,sans-serif;font-size:15px;line-height:1.55}
+  .app{max-width:1100px;margin:0 auto;padding:22px 20px 40px}
+  @media(max-width:520px){.app{padding:16px 12px 30px}}
+  h1{color:var(--amber);font-size:24px;margin:0 0 6px}
+  .sub{color:var(--dim);margin:0 0 14px}
+  .sub code,.explain code,.note code{font-family:var(--mono);color:var(--blue)}
+  .pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .pill{border:1px solid;border-radius:999px;padding:4px 12px;font-size:13px;font-family:var(--mono);max-width:100%;overflow-wrap:anywhere}
+  .pill.teal{color:var(--teal);border-color:var(--teal)}.pill.amber{color:var(--amber);border-color:var(--amber)}.pill.blue{color:var(--blue);border-color:var(--blue)}.pill.red{color:var(--red);border-color:var(--red)}.pill.green{color:var(--green);border-color:var(--green)}.pill.purple{color:var(--purple);border-color:var(--purple)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px;min-width:0}
+  @media(max-width:520px){.panel{padding:12px 10px}}
+  .panel h2{font-size:14px;color:var(--dim);margin:0 0 10px;font-weight:600}
+  .presets{display:flex;flex-wrap:wrap;gap:8px}
+  button{background:#172239;border:1px solid #2a3a5c;color:var(--text);border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  button:hover{border-color:var(--amber)}button.active{background:#3a2e12;border-color:var(--amber);color:var(--amber)}
+  button.run{background:#123d33;border-color:var(--teal);color:var(--teal);font-weight:700}
+  button.sel{background:#123d33;border-color:var(--teal);color:var(--teal)}
+  button:disabled{opacity:.4;cursor:default}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  .grid{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .grid&gt;*{min-width:0}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.two{grid-template-columns:1fr}}
+  .two&gt;*{min-width:0}
+  canvas{width:100%;display:block;background:#0a0f1c;border:1px solid var(--line);border-radius:8px}
+  svg{max-width:100%}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+  .lab{font-size:13px;color:var(--dim)}
+  .sl{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;margin:8px 0}
+  .sl label{color:var(--amber);width:70px;flex:none}
+  .sl input{flex:1;min-width:60px;accent-color:var(--amber)}
+  .sl output{width:64px;text-align:right;flex:none}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-family:var(--mono);font-size:13.5px}
+  .kv span:nth-child(odd){color:var(--dim)}
+  .kv b{font-weight:600;overflow-wrap:anywhere}
+  .code{font-family:var(--mono);background:#0a0f1c;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px;white-space:pre-wrap;min-height:64px;overflow-wrap:anywhere}
+  .code .g{color:var(--green)}.code .e{color:var(--red)}.code .c{color:#5d7292}.code .a{color:var(--amber)}.code .b{color:var(--blue)}.code .t{color:var(--teal)}
+  .code .hl{background:#3a2e12;color:var(--amber);border-radius:3px;padding:0 2px}
+  .status{border-radius:8px;padding:10px 12px;font-size:14px;border:1px solid var(--line);min-height:44px;overflow-wrap:anywhere;white-space:pre-line}
+  .status.ok{border-color:var(--green);color:var(--green);background:#0d2216}.status.info{border-color:var(--teal);color:var(--teal);background:#0f2a27}.status.warn{border-color:var(--red);color:var(--red);background:#2a1212}
+  .explain p{margin:6px 0}.explain b.teal{color:var(--teal)}.explain b.amber{color:var(--amber)}.explain b.green{color:var(--green)}.explain b.red{color:var(--red)}.explain b.blue{color:var(--blue)}.explain b.purple{color:var(--purple)}
+  table.tt{border-collapse:collapse;font-family:var(--mono);font-size:13px;width:100%}
+  table.tt th,table.tt td{border:1px solid var(--line);padding:4px 6px;text-align:center}
+  table.tt th{color:var(--dim);font-weight:600;background:#0e1628}
+  table.tt tr.cur td{background:#2a2210}
+  .ok1{color:var(--green)}.bad1{color:var(--red)}.dim{color:var(--dim)}
+  .scroll{overflow-x:auto;max-width:100%}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  .note{font-size:12.5px;color:var(--dim);border-left:3px solid var(--amber);padding:4px 10px;margin-top:10px}
+  .chk{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--dim)}
+  .chk input{accent-color:var(--amber)}
+  .ctl button{font-family:var(--mono)}
+  input[type=number],input.num,select{background:#0a0f1c;border:1px solid #2a3a5c;color:var(--text);border-radius:6px;padding:4px 6px;font-family:var(--mono);font-size:13px;width:74px}
+  select{width:auto}
+  .seg{display:inline-flex;flex-wrap:wrap;gap:4px}
+  .seg button{padding:5px 10px}
+  .mono{font-family:var(--mono)}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .arr{color:var(--dim);font-family:var(--mono);flex:none}
+  .fb{border:1px solid #2a3a5c;border-radius:8px;padding:7px 10px;background:#0a0f1c;font-family:var(--mono);font-size:13px;transition:all .3s;min-width:0;overflow-wrap:anywhere}
+  .fb small{display:block;color:var(--dim);font-size:11.5px;font-family:inherit}
+  .fb.hot{border-color:var(--amber);background:#3a2e12;color:var(--amber);box-shadow:0 0 0 2px #f5b94233}
+  .fb.done{border-color:var(--teal);color:var(--teal)}
+  .fb.bad{border-color:var(--red);color:var(--red);background:#2a1212}
+  .fb.off{opacity:.35}
+  .cells{display:flex;flex-wrap:wrap;gap:4px}
+  .cell{min-width:38px;height:30px;padding:0 6px;border:1px solid #2a3a5c;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:13px;background:#0a0f1c;transition:all .25s}
+  .cell.hot{border-color:var(--amber);background:#3a2e12;color:var(--amber)}
+  .cell.w{border-color:#3b6aa8;color:var(--blue)}.cell.bb{border-color:#7a5a2a;color:var(--amber)}
+.goals ol{margin:4px 0 0 18px;padding:0;font-size:13.5px;line-height:1.75;color:var(--text)}
+.goals ol li b{color:var(--amber)}
+#quiz .q{margin:0 0 8px;font-size:14px;line-height:1.55}
+#quiz .opts{display:flex;flex-direction:column;gap:6px}
+#quiz .opts button{text-align:left;background:#0b1220;border:1px solid #334155;color:var(--text);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer}
+#quiz .opts button:hover:not(:disabled){border-color:var(--teal)}
+#quiz .opts button.ok{border-color:#34d399;background:#0f2a22;color:#6ee7b7}
+#quiz .opts button.no{border-color:#f87171;background:#2a1215;color:#fca5a5}
+#quiz .why{margin:8px 0 0;font-size:13px;line-height:1.6;color:var(--text)}
+.tagrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:12px;color:var(--dim)}
+.kv .wait{grid-column:1/-1;color:var(--dim);font-size:12.5px}
+
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class=&quot;app&quot;&gt;
+&lt;div id=&quot;root&quot;&gt;&lt;/div&gt;
+
+&lt;/div&gt;
+&lt;script&gt;
+
+const $=s=&gt;document.querySelector(s), $$=s=&gt;[...document.querySelectorAll(s)];
+const RM=window.matchMedia&amp;&amp;window.matchMedia(&#x27;(prefers-reduced-motion: reduce)&#x27;).matches;
+const sleep=ms=&gt;new Promise(r=&gt;setTimeout(r,RM?Math.min(ms,80):ms));
+let busy=false, timer=null;
+function setStatus(c,m){const s=$(&#x27;#status&#x27;);s.className=&#x27;status &#x27;+c;s.innerHTML=m;}
+function setCode(h){$(&#x27;#code&#x27;).innerHTML=h;}
+function fitCanvas(c){const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;const w=Math.max(10,Math.round(r.width*d)),h=Math.max(10,Math.round(r.height*d));if(c.width!==w||c.height!==h){c.width=w;c.height=h;}const g=c.getContext(&#x27;2d&#x27;);g.setTransform(d,0,0,d,0,0);return [g,r.width,r.height];}
+function initPresets(P,stop){$(&#x27;#presets&#x27;).innerHTML=P.map(p=&gt;`&lt;button type=&quot;button&quot;&gt;${p.n}&lt;/button&gt;`).join(&#x27;&#x27;);
+  $$(&#x27;#presets button&#x27;).forEach((b,i)=&gt;b.onclick=async()=&gt;{if(busy)return;busy=true;if(stop)stop();$$(&#x27;#presets button&#x27;).forEach(x=&gt;x.classList.toggle(&#x27;active&#x27;,x===b));$(&#x27;#explain&#x27;).innerHTML=P[i].ex;try{await P[i].run();}finally{busy=false;}});}
+const esc=s=&gt;String(s).replace(/&amp;/g,&#x27;&amp;amp;&#x27;).replace(/&lt;/g,&#x27;&amp;lt;&#x27;).replace(/&gt;/g,&#x27;&amp;gt;&#x27;);
+const fmt=n=&gt;n.toLocaleString(&#x27;en-US&#x27;);
+function stopTimer(){if(timer){clearInterval(timer);timer=null;}}
+/* Day 2 · 3 공통 — 교시 흐름 (노트북 순서) + 먼저 예측 + 실측 공개 */
+const K={b:&#x27;#60a5fa&#x27;,a:&#x27;#f59e0b&#x27;,g:&#x27;#34d399&#x27;,r:&#x27;#f87171&#x27;,p:&#x27;#c084fc&#x27;,t:&#x27;#2dd4bf&#x27;,d:&#x27;#8a9bb8&#x27;,x:&#x27;#dbe4f0&#x27;,l:&#x27;#334155&#x27;,bg:&#x27;#111a2e&#x27;,z:&#x27;#1f2b45&#x27;};
+let R=false, CUR=null;
+function layout(o){document.getElementById(&#x27;root&#x27;).innerHTML=`
+&lt;h1&gt;${o.h1}&lt;/h1&gt;&lt;p class=&quot;sub&quot;&gt;${o.sub}&lt;/p&gt;
+&lt;div class=&quot;panel goals&quot;&gt;&lt;h2&gt;이 교시에서 배우는 것&lt;/h2&gt;&lt;ol&gt;${o.goals.map(g=&gt;`&lt;li&gt;${g}&lt;/li&gt;`).join(&#x27;&#x27;)}&lt;/ol&gt;&lt;/div&gt;
+&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;교시 흐름 — 노트북 순서대로 (누르면 재생)&lt;/h2&gt;&lt;div class=&quot;presets&quot; id=&quot;presets&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;div class=&quot;panel&quot;&gt;&lt;h2 id=&quot;vt&quot;&gt;그림&lt;/h2&gt;&lt;canvas id=&quot;cv&quot; style=&quot;height:${o.h||250}px&quot;&gt;&lt;/canvas&gt;&lt;/div&gt;
+&lt;div class=&quot;grid&quot;&gt;
+ &lt;div&gt;&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;🤔 먼저 예측 — 고르면 실측값이 나옵니다&lt;/h2&gt;&lt;div id=&quot;quiz&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;강사 실측 (노트북 실행 결과)&lt;/h2&gt;&lt;div class=&quot;kv&quot; id=&quot;kv&quot;&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div&gt;&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;노트북 코드&lt;/h2&gt;&lt;div class=&quot;code&quot; id=&quot;code&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;상태&lt;/h2&gt;&lt;div class=&quot;status info&quot; id=&quot;status&quot;&gt;단계를 누르세요.&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&quot;panel explain&quot; id=&quot;explain&quot;&gt;&lt;/div&gt;`;}
+function showKV(rows){$(&#x27;#kv&#x27;).innerHTML=rows.map(([k,v])=&gt;`&lt;span&gt;${k}&lt;/span&gt;&lt;b&gt;${v}&lt;/b&gt;`).join(&#x27;&#x27;);}
+function reveal(){if(!CUR||R)return;R=true;showKV(CUR.kv);setCode(CUR.code);$(&#x27;#explain&#x27;).innerHTML=CUR.ex;if(CUR.st)setStatus(CUR.st[0],CUR.st[1]);if(window.draw)draw();}
+function ask(q){const [qs,opts,ans,why]=q;
+  $(&#x27;#quiz&#x27;).innerHTML=`&lt;p class=&quot;q&quot;&gt;${qs}&lt;/p&gt;&lt;div class=&quot;opts&quot;&gt;${opts.map((o,i)=&gt;`&lt;button type=&quot;button&quot; data-i=&quot;${i}&quot;&gt;${o}&lt;/button&gt;`).join(&#x27;&#x27;)}&lt;/div&gt;&lt;p class=&quot;why&quot; hidden&gt;&lt;/p&gt;`;
+  $$(&#x27;#quiz .opts button&#x27;).forEach(b=&gt;b.onclick=()=&gt;{const i=+b.dataset.i;$$(&#x27;#quiz .opts button&#x27;).forEach((x,j)=&gt;{x.disabled=true;x.classList.toggle(&#x27;ok&#x27;,j===ans);x.classList.toggle(&#x27;no&#x27;,j===i&amp;&amp;i!==ans);});
+    const w=$(&#x27;#quiz .why&#x27;);w.hidden=false;w.innerHTML=(i===ans?&#x27;✅ 맞았습니다. &#x27;:&#x27;❌ 다시 생각해 봅시다. &#x27;)+why;reveal();});}
+function steps(P){$(&#x27;#presets&#x27;).innerHTML=P.map(p=&gt;`&lt;button type=&quot;button&quot;&gt;${p.n}&lt;/button&gt;`).join(&#x27;&#x27;);
+  $$(&#x27;#presets button&#x27;).forEach((b,i)=&gt;b.onclick=async()=&gt;{if(busy)return;busy=true;stopTimer();const p=P[i];CUR=p;R=false;
+    $$(&#x27;#presets button&#x27;).forEach(x=&gt;x.classList.toggle(&#x27;active&#x27;,x===b));$(&#x27;#vt&#x27;).textContent=p.vt||p.n;$(&#x27;#explain&#x27;).innerHTML=&#x27;&lt;p class=&quot;dim&quot;&gt;예측을 고르면 이 단계의 해설이 나타납니다.&lt;/p&gt;&#x27;;setCode(&#x27;&lt;span class=&quot;c&quot;&gt;# 예측을 고르면 이 단계의 노트북 코드가 나타납니다&lt;/span&gt;&#x27;);
+    $(&#x27;#kv&#x27;).innerHTML=&#x27;&lt;span class=&quot;wait&quot;&gt;왼쪽 위 예측을 먼저 고르세요 — 고르면 실측값이 나타납니다.&lt;/span&gt;&#x27;;setStatus(&#x27;info&#x27;,p.s0||&#x27;애니메이션을 보고 예측을 골라 보세요.&#x27;);ask(p.q);
+    try{await p.run();}finally{busy=false;}});
+  $(&#x27;#presets button&#x27;).click();}
+function cv(){const [g,W,H]=fitCanvas($(&#x27;#cv&#x27;));g.clearRect(0,0,W,H);g.textAlign=&#x27;left&#x27;;g.lineWidth=1;return [g,W,H];}
+function box(g,x,y,w,h,t,c,sub,on){g.fillStyle=on?c+&#x27;33&#x27;:K.bg;g.strokeStyle=c;g.lineWidth=on?2.5:1.2;g.beginPath();g.roundRect(x,y,w,h,7);g.fill();g.stroke();g.lineWidth=1;
+  g.fillStyle=K.x;g.font=&#x27;12px sans-serif&#x27;;g.textAlign=&#x27;center&#x27;;g.fillText(t,x+w/2,y+h/2+(sub?-3:4));if(sub){g.fillStyle=K.d;g.font=&#x27;10.5px sans-serif&#x27;;g.fillText(sub,x+w/2,y+h/2+12);}g.textAlign=&#x27;left&#x27;;}
+function arr(g,x1,y1,x2,y2,c){g.strokeStyle=c||K.d;g.fillStyle=c||K.d;g.lineWidth=1.5;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();const a=Math.atan2(y2-y1,x2-x1);g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-8*Math.cos(a-.4),y2-8*Math.sin(a-.4));g.lineTo(x2-8*Math.cos(a+.4),y2-8*Math.sin(a+.4));g.fill();g.lineWidth=1;}
+function txt(g,s,x,y,c,f,al){g.fillStyle=c||K.x;g.font=f||&#x27;12px sans-serif&#x27;;g.textAlign=al||&#x27;left&#x27;;g.fillText(s,x,y);g.textAlign=&#x27;left&#x27;;}
+function hbar(g,x,y,w,h,frac,c,label,val){g.fillStyle=K.z;g.fillRect(x,y,w,h);g.fillStyle=c;g.fillRect(x,y,Math.max(0,w*Math.min(1,frac)),h);if(label)txt(g,label,x-6,y+h/2+4,K.x,&#x27;12px sans-serif&#x27;,&#x27;right&#x27;);if(val)txt(g,val,x+w*Math.min(1,frac)+6,y+h/2+4,K.x,&#x27;12px sans-serif&#x27;);}
+async function tween(n,ms,f){for(let k=1;k&lt;=n;k++){f(k/n);await sleep(ms);}}
+window.__d1={};
+
+layout({h1:&#x27;모델의 출력 읽기&#x27;,sub:&#x27;3교시 노트북 순서: Step 1 letterbox → Step 2 격자와 8,400 → Step 3 출력 (1, 84, 8400) → Step 4 거르기와 NMS → 직접 구현 3-1. 🎞 people_walk (복도)&#x27;,
+ goals:[&#x27;&lt;b&gt;letterbox&lt;/b&gt;: 비율 지키며 640 에 맞추고 남는 곳은 회색 (114)&#x27;,&#x27;격자 80² + 40² + 20² = &lt;b&gt;8,400&lt;/b&gt; 후보&#x27;,&#x27;출력 &lt;b&gt;(1, 84, 8400)&lt;/b&gt; → 점수로 거르기 → &lt;b&gt;NMS&lt;/b&gt; → 최종 상자&#x27;]});
+let S=0,T=0;
+function draw(){const [g,W,H]=cv();const u=W/100;
+ if(S===0){txt(g,&#x27;768×432 → 640×640&#x27;,2*u,22,K.d);const sc=0.26;
+  g.strokeStyle=K.b;g.strokeRect(3*u,40,768*sc,432*sc);txt(g,&#x27;768 × 432&#x27;,3*u+768*sc/2,40+432*sc+16,K.x,&#x27;12px sans-serif&#x27;,&#x27;center&#x27;);
+  const ox=48*u,r=0.833,h2=432*r*T+432*(1-T)*0.833;arr(g,3*u+768*sc+8,95,ox-8,95);
+  g.fillStyle=&#x27;#727272&#x27;;g.fillRect(ox,30,640*sc,640*sc);g.fillStyle=K.b+&#x27;88&#x27;;g.fillRect(ox,30+140*sc*T,640*sc,360*sc);g.strokeStyle=K.b;g.strokeRect(ox,30+140*sc*T,640*sc,360*sc);g.strokeStyle=K.x;g.strokeRect(ox,30,640*sc,640*sc);
+  if(T&gt;0.9){txt(g,&#x27;패딩 140&#x27;,ox+640*sc+6,30+70*sc,K.d,&#x27;11px sans-serif&#x27;);txt(g,&#x27;640 × 360&#x27;,ox+640*sc/2,30+320*sc,K.x,&#x27;12px sans-serif&#x27;,&#x27;center&#x27;);txt(g,&#x27;패딩 140&#x27;,ox+640*sc+6,30+570*sc,K.d,&#x27;11px sans-serif&#x27;);}
+  txt(g,R?&#x27;r = min(640/768, 640/432) = 0.833&#x27;:&#x27;&#x27;,ox+640*sc+6,30+320*sc,K.a,&#x27;12px monospace&#x27;);}
+ if(S===1){txt(g,&#x27;같은 640 을 세 가지 격자로&#x27;,2*u,22,K.d);const G=[[80,&#x27;6,400&#x27;,K.b],[40,&#x27;1,600&#x27;,K.a],[20,&#x27;400&#x27;,K.g]];
+  G.forEach(([n,c,col],i)=&gt;{if(i/3&gt;T)return;const x=4*u+i*31*u,s=120;g.strokeStyle=col;g.strokeRect(x,38,s,s);const st=s/n*(n&gt;40?4:1);g.globalAlpha=.4;for(let k=st;k&lt;s;k+=st){g.beginPath();g.moveTo(x+k,38);g.lineTo(x+k,38+s);g.moveTo(x,38+k);g.lineTo(x+s,38+k);g.stroke();}g.globalAlpha=1;txt(g,`${n}×${n} = ${c}`,x+s/2,178,K.x,&#x27;12px sans-serif&#x27;,&#x27;center&#x27;);});
+  txt(g,R?&#x27;합계 8,400 — 칸 하나 = 후보 하나&#x27;:&#x27;&#x27;,4*u,204,K.a,&#x27;bold 13px sans-serif&#x27;);}
+ if(S===2){txt(g,&#x27;출력 (1, 84, 8400) = 84줄 × 8,400칸 표&#x27;,2*u,22,K.d);
+  const x0=8*u,w=80*u;g.fillStyle=K.b+&#x27;55&#x27;;g.fillRect(x0,40,w*T,26);g.fillStyle=K.p+&#x27;44&#x27;;g.fillRect(x0,68,w*T,110);g.strokeStyle=K.l;g.strokeRect(x0,40,w,138);
+  txt(g,&#x27;0~3 상자 (cx, cy, w, h)&#x27;,x0+6,58,K.x);txt(g,&#x27;4~83 클래스 점수 80개&#x27;,x0+6,128,K.x);
+  if(R){g.strokeStyle=K.a;g.lineWidth=2.5;g.strokeRect(x0+40*u,40,1.2*u,138);g.lineWidth=1;txt(g,&#x27;칸 하나 = 후보 하나&#x27;,x0+42*u,200,K.a,&#x27;12.5px sans-serif&#x27;);}}
+ if(S===3){txt(g,&#x27;8,400 → 점수로 거르기 → NMS&#x27;,2*u,22,K.d);
+  const B=[[&#x27;전체 후보&#x27;,8400,K.d],[&#x27;conf ≥ 0.05&#x27;,50,K.b],[&#x27;conf ≥ 0.25&#x27;,34,K.a],[&#x27;NMS 뒤&#x27;,4,K.g]];
+  B.forEach(([l,v,c],i)=&gt;{const f=Math.log10(v+1)/Math.log10(8401);hbar(g,22*u,42+i*38,62*u,24,f*Math.min(1,T*1.5-i*0.15),c,l,v.toLocaleString());});}
+}
+async function play(s,ms,n){S=s;await tween(n||20,ms||70,t=&gt;{T=t;draw();});}
+
+steps([
+ {n:&#x27;① letterbox&#x27;,vt:&#x27;비율 유지 + 회색&#x27;,run:()=&gt;play(0,70,20),
+  q:[&#x27;768×432 를 letterbox 하면 줄인 크기는?&#x27;,[&#x27;640 × 640 (늘려서)&#x27;,&#x27;640 × 360 + 위아래 140 회색&#x27;,&#x27;384 × 216&#x27;],1,&#x27;r = min(640/768, 640/432) = 0.833. 768 × 0.833 = 640, 432 × 0.833 = 360. 남는 280 을 위아래 140 씩 회색 (114) 으로 채웁니다.&#x27;],
+  kv:[[&#x27;r&#x27;,&#x27;0.833&#x27;],[&#x27;줄인 크기&#x27;,&#x27;640 × 360&#x27;],[&#x27;패딩&#x27;,&#x27;위 140 · 아래 140&#x27;]],st:[&#x27;ok&#x27;,&#x27;찌그러뜨리지 않는다&#x27;],
+  code:`r_ = min(640 / h, 640 / &lt;span class=&quot;hl&quot;&gt;w&lt;/span&gt;)\nsmall = cv2.resize(img, (&lt;span class=&quot;hl&quot;&gt;nw&lt;/span&gt;, nh))   &lt;span class=&quot;c&quot;&gt;# (가로, 세로)!&lt;/span&gt;`,
+  ex:&#x27;&lt;p&gt;cv2.resize 의 크기는 &lt;b&gt;(가로, 세로)&lt;/b&gt;, 배열 모양은 (세로, 가로) — 순서가 반대라 자주 틀립니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;② 격자와 8,400&#x27;,vt:&#x27;칸 = 후보&#x27;,run:()=&gt;play(1,250,6),
+  q:[&#x27;80 × 80 격자 (칸 8 픽셀) 가 잘 찾는 것은?&#x27;,[&#x27;큰 물체&#x27;,&#x27;작은 물체 (멀리 있는 사람)&#x27;,&#x27;배경&#x27;],1,&#x27;칸이 촘촘할수록 작은 물체를 잘 잡습니다. 20 × 20 (칸 32 픽셀) 은 가까운 큰 사람을 맡습니다.&#x27;],
+  kv:[[&#x27;80²&#x27;,&#x27;6,400 (작은 물체)&#x27;],[&#x27;40²&#x27;,&#x27;1,600&#x27;],[&#x27;20²&#x27;,&#x27;400 (큰 물체)&#x27;],[&#x27;합&#x27;,&#x27;8,400&#x27;]],st:[&#x27;ok&#x27;,&#x27;후보 8,400개&#x27;],
+  code:`print(80*80 + 40*40 + 20*20)   &lt;span class=&quot;c&quot;&gt;# 8400&lt;/span&gt;`,
+  ex:&#x27;&lt;p&gt;격자 칸마다 Head 가 &quot;여기를 중심으로 한 상자 하나&quot; 를 예측합니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;③ 출력 (1, 84, 8400)&#x27;,vt:&#x27;84줄 × 8,400칸&#x27;,run:()=&gt;play(2,60,16),
+  q:[&#x27;84 = 4 + 80 에서 4 는 무엇일까요?&#x27;,[&#x27;상자 (cx, cy, w, h)&#x27;,&#x27;배치 · 채널 · 높이 · 너비&#x27;,&#x27;상위 4개 클래스&#x27;],0,&#x27;앞 4줄은 상자 (중심 x, 중심 y, 너비, 높이), 나머지 80줄은 클래스별 점수입니다. 후보의 점수 = 80개 중 최댓값.&#x27;],
+  kv:[[&#x27;shape&#x27;,&#x27;(1, 84, 8400)&#x27;],[&#x27;0~3&#x27;,&#x27;상자&#x27;],[&#x27;4~83&#x27;,&#x27;클래스 점수&#x27;]],st:[&#x27;ok&#x27;,&#x27;칸 (열) 하나 = 후보 하나&#x27;],
+  code:`raw = net(x)&lt;span class=&quot;hl&quot;&gt;[0]&lt;/span&gt;\nbest = raw[0, 4:, :].max(dim=0).values   &lt;span class=&quot;c&quot;&gt;# 후보마다 최고 점수&lt;/span&gt;`,
+  ex:&#x27;&lt;p&gt;predict 는 이것을 대신해 줍니다. Day 4 · 5 의 TensorRT 엔진은 이 표만 내놓으므로 오늘의 순서를 직접 씁니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;④ 거르기 · NMS&#x27;,vt:&#x27;8,400 → 4&#x27;,run:()=&gt;play(3,60,20),
+  q:[&#x27;conf 로 거른 34개가 NMS 뒤 4개로 줄어드는 이유는?&#x27;,[&#x27;점수가 낮아서&#x27;,&#x27;같은 사람을 여러 칸이 찾아 상자가 겹쳐서&#x27;,&#x27;모델이 틀려서&#x27;],1,&#x27;한 사람 주위의 여러 칸이 비슷한 상자를 냅니다. 많이 겹친 (IoU ≥ 0.7) 상자 중 점수가 가장 높은 하나만 남기는 것이 NMS 입니다.&#x27;],
+  kv:[[&#x27;0.05 이상&#x27;,&#x27;50&#x27;],[&#x27;0.25 이상&#x27;,&#x27;34&#x27;],[&#x27;NMS 뒤&#x27;,&#x27;4&#x27;]],st:[&#x27;ok&#x27;,&#x27;거르기 → NMS&#x27;],
+  code:`def count_candidates(raw, conf):\n    best = raw[0, 4:, :].max(dim=0).values\n    return int((best &lt;span class=&quot;hl&quot;&gt;&amp;gt;=&lt;/span&gt; conf).sum())`,
+  ex:&#x27;&lt;p&gt;직접 구현 3-1 은 ① 거르기 단계, 예제 3-A 는 ② NMS 까지 해서 predict 결과와 비교합니다.&lt;/p&gt;&#x27;},
+]);
+
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe></section>
+<section class="lesson" id="d1-4" data-title="D1-4 결과 다루기와 conf"><iframe title="D1-4 결과 다루기와 conf" loading="lazy" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;ko&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;UTF-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot;&gt;
+&lt;title&gt;결과 다루기와 conf — YOLOv8 Edge Day 1&lt;/title&gt;
+&lt;style&gt;
+  :root{--bg:#0b1220;--panel:#111a2e;--line:#1f2b45;--text:#dbe4f0;--dim:#8a9bb8;--amber:#f5b942;--teal:#2dd4bf;--blue:#60a5fa;--green:#4ade80;--red:#f87171;--purple:#c084fc;--mono:&quot;Consolas&quot;,&quot;D2Coding&quot;,&quot;JetBrains Mono&quot;,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:&quot;Pretendard&quot;,&quot;Noto Sans KR&quot;,&quot;Segoe UI&quot;,sans-serif;font-size:15px;line-height:1.55}
+  .app{max-width:1100px;margin:0 auto;padding:22px 20px 40px}
+  @media(max-width:520px){.app{padding:16px 12px 30px}}
+  h1{color:var(--amber);font-size:24px;margin:0 0 6px}
+  .sub{color:var(--dim);margin:0 0 14px}
+  .sub code,.explain code,.note code{font-family:var(--mono);color:var(--blue)}
+  .pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .pill{border:1px solid;border-radius:999px;padding:4px 12px;font-size:13px;font-family:var(--mono);max-width:100%;overflow-wrap:anywhere}
+  .pill.teal{color:var(--teal);border-color:var(--teal)}.pill.amber{color:var(--amber);border-color:var(--amber)}.pill.blue{color:var(--blue);border-color:var(--blue)}.pill.red{color:var(--red);border-color:var(--red)}.pill.green{color:var(--green);border-color:var(--green)}.pill.purple{color:var(--purple);border-color:var(--purple)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px;min-width:0}
+  @media(max-width:520px){.panel{padding:12px 10px}}
+  .panel h2{font-size:14px;color:var(--dim);margin:0 0 10px;font-weight:600}
+  .presets{display:flex;flex-wrap:wrap;gap:8px}
+  button{background:#172239;border:1px solid #2a3a5c;color:var(--text);border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  button:hover{border-color:var(--amber)}button.active{background:#3a2e12;border-color:var(--amber);color:var(--amber)}
+  button.run{background:#123d33;border-color:var(--teal);color:var(--teal);font-weight:700}
+  button.sel{background:#123d33;border-color:var(--teal);color:var(--teal)}
+  button:disabled{opacity:.4;cursor:default}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  .grid{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .grid&gt;*{min-width:0}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.two{grid-template-columns:1fr}}
+  .two&gt;*{min-width:0}
+  canvas{width:100%;display:block;background:#0a0f1c;border:1px solid var(--line);border-radius:8px}
+  svg{max-width:100%}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+  .lab{font-size:13px;color:var(--dim)}
+  .sl{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;margin:8px 0}
+  .sl label{color:var(--amber);width:70px;flex:none}
+  .sl input{flex:1;min-width:60px;accent-color:var(--amber)}
+  .sl output{width:64px;text-align:right;flex:none}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-family:var(--mono);font-size:13.5px}
+  .kv span:nth-child(odd){color:var(--dim)}
+  .kv b{font-weight:600;overflow-wrap:anywhere}
+  .code{font-family:var(--mono);background:#0a0f1c;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px;white-space:pre-wrap;min-height:64px;overflow-wrap:anywhere}
+  .code .g{color:var(--green)}.code .e{color:var(--red)}.code .c{color:#5d7292}.code .a{color:var(--amber)}.code .b{color:var(--blue)}.code .t{color:var(--teal)}
+  .code .hl{background:#3a2e12;color:var(--amber);border-radius:3px;padding:0 2px}
+  .status{border-radius:8px;padding:10px 12px;font-size:14px;border:1px solid var(--line);min-height:44px;overflow-wrap:anywhere;white-space:pre-line}
+  .status.ok{border-color:var(--green);color:var(--green);background:#0d2216}.status.info{border-color:var(--teal);color:var(--teal);background:#0f2a27}.status.warn{border-color:var(--red);color:var(--red);background:#2a1212}
+  .explain p{margin:6px 0}.explain b.teal{color:var(--teal)}.explain b.amber{color:var(--amber)}.explain b.green{color:var(--green)}.explain b.red{color:var(--red)}.explain b.blue{color:var(--blue)}.explain b.purple{color:var(--purple)}
+  table.tt{border-collapse:collapse;font-family:var(--mono);font-size:13px;width:100%}
+  table.tt th,table.tt td{border:1px solid var(--line);padding:4px 6px;text-align:center}
+  table.tt th{color:var(--dim);font-weight:600;background:#0e1628}
+  table.tt tr.cur td{background:#2a2210}
+  .ok1{color:var(--green)}.bad1{color:var(--red)}.dim{color:var(--dim)}
+  .scroll{overflow-x:auto;max-width:100%}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  .note{font-size:12.5px;color:var(--dim);border-left:3px solid var(--amber);padding:4px 10px;margin-top:10px}
+  .chk{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--dim)}
+  .chk input{accent-color:var(--amber)}
+  .ctl button{font-family:var(--mono)}
+  input[type=number],input.num,select{background:#0a0f1c;border:1px solid #2a3a5c;color:var(--text);border-radius:6px;padding:4px 6px;font-family:var(--mono);font-size:13px;width:74px}
+  select{width:auto}
+  .seg{display:inline-flex;flex-wrap:wrap;gap:4px}
+  .seg button{padding:5px 10px}
+  .mono{font-family:var(--mono)}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .arr{color:var(--dim);font-family:var(--mono);flex:none}
+  .fb{border:1px solid #2a3a5c;border-radius:8px;padding:7px 10px;background:#0a0f1c;font-family:var(--mono);font-size:13px;transition:all .3s;min-width:0;overflow-wrap:anywhere}
+  .fb small{display:block;color:var(--dim);font-size:11.5px;font-family:inherit}
+  .fb.hot{border-color:var(--amber);background:#3a2e12;color:var(--amber);box-shadow:0 0 0 2px #f5b94233}
+  .fb.done{border-color:var(--teal);color:var(--teal)}
+  .fb.bad{border-color:var(--red);color:var(--red);background:#2a1212}
+  .fb.off{opacity:.35}
+  .cells{display:flex;flex-wrap:wrap;gap:4px}
+  .cell{min-width:38px;height:30px;padding:0 6px;border:1px solid #2a3a5c;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:13px;background:#0a0f1c;transition:all .25s}
+  .cell.hot{border-color:var(--amber);background:#3a2e12;color:var(--amber)}
+  .cell.w{border-color:#3b6aa8;color:var(--blue)}.cell.bb{border-color:#7a5a2a;color:var(--amber)}
+.goals ol{margin:4px 0 0 18px;padding:0;font-size:13.5px;line-height:1.75;color:var(--text)}
+.goals ol li b{color:var(--amber)}
+#quiz .q{margin:0 0 8px;font-size:14px;line-height:1.55}
+#quiz .opts{display:flex;flex-direction:column;gap:6px}
+#quiz .opts button{text-align:left;background:#0b1220;border:1px solid #334155;color:var(--text);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer}
+#quiz .opts button:hover:not(:disabled){border-color:var(--teal)}
+#quiz .opts button.ok{border-color:#34d399;background:#0f2a22;color:#6ee7b7}
+#quiz .opts button.no{border-color:#f87171;background:#2a1215;color:#fca5a5}
+#quiz .why{margin:8px 0 0;font-size:13px;line-height:1.6;color:var(--text)}
+.tagrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:12px;color:var(--dim)}
+.kv .wait{grid-column:1/-1;color:var(--dim);font-size:12.5px}
+
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class=&quot;app&quot;&gt;
+&lt;div id=&quot;root&quot;&gt;&lt;/div&gt;
+
+&lt;/div&gt;
+&lt;script&gt;
+
+const $=s=&gt;document.querySelector(s), $$=s=&gt;[...document.querySelectorAll(s)];
+const RM=window.matchMedia&amp;&amp;window.matchMedia(&#x27;(prefers-reduced-motion: reduce)&#x27;).matches;
+const sleep=ms=&gt;new Promise(r=&gt;setTimeout(r,RM?Math.min(ms,80):ms));
+let busy=false, timer=null;
+function setStatus(c,m){const s=$(&#x27;#status&#x27;);s.className=&#x27;status &#x27;+c;s.innerHTML=m;}
+function setCode(h){$(&#x27;#code&#x27;).innerHTML=h;}
+function fitCanvas(c){const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;const w=Math.max(10,Math.round(r.width*d)),h=Math.max(10,Math.round(r.height*d));if(c.width!==w||c.height!==h){c.width=w;c.height=h;}const g=c.getContext(&#x27;2d&#x27;);g.setTransform(d,0,0,d,0,0);return [g,r.width,r.height];}
+function initPresets(P,stop){$(&#x27;#presets&#x27;).innerHTML=P.map(p=&gt;`&lt;button type=&quot;button&quot;&gt;${p.n}&lt;/button&gt;`).join(&#x27;&#x27;);
+  $$(&#x27;#presets button&#x27;).forEach((b,i)=&gt;b.onclick=async()=&gt;{if(busy)return;busy=true;if(stop)stop();$$(&#x27;#presets button&#x27;).forEach(x=&gt;x.classList.toggle(&#x27;active&#x27;,x===b));$(&#x27;#explain&#x27;).innerHTML=P[i].ex;try{await P[i].run();}finally{busy=false;}});}
+const esc=s=&gt;String(s).replace(/&amp;/g,&#x27;&amp;amp;&#x27;).replace(/&lt;/g,&#x27;&amp;lt;&#x27;).replace(/&gt;/g,&#x27;&amp;gt;&#x27;);
+const fmt=n=&gt;n.toLocaleString(&#x27;en-US&#x27;);
+function stopTimer(){if(timer){clearInterval(timer);timer=null;}}
+/* Day 2 · 3 공통 — 교시 흐름 (노트북 순서) + 먼저 예측 + 실측 공개 */
+const K={b:&#x27;#60a5fa&#x27;,a:&#x27;#f59e0b&#x27;,g:&#x27;#34d399&#x27;,r:&#x27;#f87171&#x27;,p:&#x27;#c084fc&#x27;,t:&#x27;#2dd4bf&#x27;,d:&#x27;#8a9bb8&#x27;,x:&#x27;#dbe4f0&#x27;,l:&#x27;#334155&#x27;,bg:&#x27;#111a2e&#x27;,z:&#x27;#1f2b45&#x27;};
+let R=false, CUR=null;
+function layout(o){document.getElementById(&#x27;root&#x27;).innerHTML=`
+&lt;h1&gt;${o.h1}&lt;/h1&gt;&lt;p class=&quot;sub&quot;&gt;${o.sub}&lt;/p&gt;
+&lt;div class=&quot;panel goals&quot;&gt;&lt;h2&gt;이 교시에서 배우는 것&lt;/h2&gt;&lt;ol&gt;${o.goals.map(g=&gt;`&lt;li&gt;${g}&lt;/li&gt;`).join(&#x27;&#x27;)}&lt;/ol&gt;&lt;/div&gt;
+&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;교시 흐름 — 노트북 순서대로 (누르면 재생)&lt;/h2&gt;&lt;div class=&quot;presets&quot; id=&quot;presets&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;div class=&quot;panel&quot;&gt;&lt;h2 id=&quot;vt&quot;&gt;그림&lt;/h2&gt;&lt;canvas id=&quot;cv&quot; style=&quot;height:${o.h||250}px&quot;&gt;&lt;/canvas&gt;&lt;/div&gt;
+&lt;div class=&quot;grid&quot;&gt;
+ &lt;div&gt;&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;🤔 먼저 예측 — 고르면 실측값이 나옵니다&lt;/h2&gt;&lt;div id=&quot;quiz&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;강사 실측 (노트북 실행 결과)&lt;/h2&gt;&lt;div class=&quot;kv&quot; id=&quot;kv&quot;&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div&gt;&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;노트북 코드&lt;/h2&gt;&lt;div class=&quot;code&quot; id=&quot;code&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;상태&lt;/h2&gt;&lt;div class=&quot;status info&quot; id=&quot;status&quot;&gt;단계를 누르세요.&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&quot;panel explain&quot; id=&quot;explain&quot;&gt;&lt;/div&gt;`;}
+function showKV(rows){$(&#x27;#kv&#x27;).innerHTML=rows.map(([k,v])=&gt;`&lt;span&gt;${k}&lt;/span&gt;&lt;b&gt;${v}&lt;/b&gt;`).join(&#x27;&#x27;);}
+function reveal(){if(!CUR||R)return;R=true;showKV(CUR.kv);setCode(CUR.code);$(&#x27;#explain&#x27;).innerHTML=CUR.ex;if(CUR.st)setStatus(CUR.st[0],CUR.st[1]);if(window.draw)draw();}
+function ask(q){const [qs,opts,ans,why]=q;
+  $(&#x27;#quiz&#x27;).innerHTML=`&lt;p class=&quot;q&quot;&gt;${qs}&lt;/p&gt;&lt;div class=&quot;opts&quot;&gt;${opts.map((o,i)=&gt;`&lt;button type=&quot;button&quot; data-i=&quot;${i}&quot;&gt;${o}&lt;/button&gt;`).join(&#x27;&#x27;)}&lt;/div&gt;&lt;p class=&quot;why&quot; hidden&gt;&lt;/p&gt;`;
+  $$(&#x27;#quiz .opts button&#x27;).forEach(b=&gt;b.onclick=()=&gt;{const i=+b.dataset.i;$$(&#x27;#quiz .opts button&#x27;).forEach((x,j)=&gt;{x.disabled=true;x.classList.toggle(&#x27;ok&#x27;,j===ans);x.classList.toggle(&#x27;no&#x27;,j===i&amp;&amp;i!==ans);});
+    const w=$(&#x27;#quiz .why&#x27;);w.hidden=false;w.innerHTML=(i===ans?&#x27;✅ 맞았습니다. &#x27;:&#x27;❌ 다시 생각해 봅시다. &#x27;)+why;reveal();});}
+function steps(P){$(&#x27;#presets&#x27;).innerHTML=P.map(p=&gt;`&lt;button type=&quot;button&quot;&gt;${p.n}&lt;/button&gt;`).join(&#x27;&#x27;);
+  $$(&#x27;#presets button&#x27;).forEach((b,i)=&gt;b.onclick=async()=&gt;{if(busy)return;busy=true;stopTimer();const p=P[i];CUR=p;R=false;
+    $$(&#x27;#presets button&#x27;).forEach(x=&gt;x.classList.toggle(&#x27;active&#x27;,x===b));$(&#x27;#vt&#x27;).textContent=p.vt||p.n;$(&#x27;#explain&#x27;).innerHTML=&#x27;&lt;p class=&quot;dim&quot;&gt;예측을 고르면 이 단계의 해설이 나타납니다.&lt;/p&gt;&#x27;;setCode(&#x27;&lt;span class=&quot;c&quot;&gt;# 예측을 고르면 이 단계의 노트북 코드가 나타납니다&lt;/span&gt;&#x27;);
+    $(&#x27;#kv&#x27;).innerHTML=&#x27;&lt;span class=&quot;wait&quot;&gt;왼쪽 위 예측을 먼저 고르세요 — 고르면 실측값이 나타납니다.&lt;/span&gt;&#x27;;setStatus(&#x27;info&#x27;,p.s0||&#x27;애니메이션을 보고 예측을 골라 보세요.&#x27;);ask(p.q);
+    try{await p.run();}finally{busy=false;}});
+  $(&#x27;#presets button&#x27;).click();}
+function cv(){const [g,W,H]=fitCanvas($(&#x27;#cv&#x27;));g.clearRect(0,0,W,H);g.textAlign=&#x27;left&#x27;;g.lineWidth=1;return [g,W,H];}
+function box(g,x,y,w,h,t,c,sub,on){g.fillStyle=on?c+&#x27;33&#x27;:K.bg;g.strokeStyle=c;g.lineWidth=on?2.5:1.2;g.beginPath();g.roundRect(x,y,w,h,7);g.fill();g.stroke();g.lineWidth=1;
+  g.fillStyle=K.x;g.font=&#x27;12px sans-serif&#x27;;g.textAlign=&#x27;center&#x27;;g.fillText(t,x+w/2,y+h/2+(sub?-3:4));if(sub){g.fillStyle=K.d;g.font=&#x27;10.5px sans-serif&#x27;;g.fillText(sub,x+w/2,y+h/2+12);}g.textAlign=&#x27;left&#x27;;}
+function arr(g,x1,y1,x2,y2,c){g.strokeStyle=c||K.d;g.fillStyle=c||K.d;g.lineWidth=1.5;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();const a=Math.atan2(y2-y1,x2-x1);g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-8*Math.cos(a-.4),y2-8*Math.sin(a-.4));g.lineTo(x2-8*Math.cos(a+.4),y2-8*Math.sin(a+.4));g.fill();g.lineWidth=1;}
+function txt(g,s,x,y,c,f,al){g.fillStyle=c||K.x;g.font=f||&#x27;12px sans-serif&#x27;;g.textAlign=al||&#x27;left&#x27;;g.fillText(s,x,y);g.textAlign=&#x27;left&#x27;;}
+function hbar(g,x,y,w,h,frac,c,label,val){g.fillStyle=K.z;g.fillRect(x,y,w,h);g.fillStyle=c;g.fillRect(x,y,Math.max(0,w*Math.min(1,frac)),h);if(label)txt(g,label,x-6,y+h/2+4,K.x,&#x27;12px sans-serif&#x27;,&#x27;right&#x27;);if(val)txt(g,val,x+w*Math.min(1,frac)+6,y+h/2+4,K.x,&#x27;12px sans-serif&#x27;);}
+async function tween(n,ms,f){for(let k=1;k&lt;=n;k++){f(k/n);await sleep(ms);}}
+window.__d1={};
+
+layout({h1:&#x27;결과 다루기와 conf&#x27;,sub:&#x27;4교시 노트북 순서: Step 1 Results → Step 2 사람만 → Step 3 conf → 직접 구현 4-1 count_people. 🎞 store_aisle (매장 통로)&#x27;,
+ goals:[&#x27;&lt;b&gt;r.boxes&lt;/b&gt; 의 xyxy · conf · cls 를 &lt;b&gt;.cpu().numpy()&lt;/b&gt; 로 꺼낸다&#x27;,&#x27;&lt;b&gt;classes=[0]&lt;/b&gt; = 사람만&#x27;,&#x27;conf 는 &lt;b&gt;오탐 ↔ 놓침&lt;/b&gt; 사이의 손잡이 — v0.1 은 0.35&#x27;]});
+let S=0,T=0;
+function draw(){const [g,W,H]=cv();const u=W/100;
+ if(S===0){txt(g,&#x27;r = yolo.predict(frame)[0]&#x27;,2*u,22,K.d);box(g,3*u,45,20*u,130,&#x27;Results r&#x27;,K.p,&#x27;&#x27;,true);
+  const F=[[&#x27;r.boxes.xyxy&#x27;,&#x27;(N, 4) 상자&#x27;,K.b],[&#x27;r.boxes.conf&#x27;,&#x27;(N,) 점수&#x27;,K.g],[&#x27;r.boxes.cls&#x27;,&#x27;(N,) 번호 0.0 …&#x27;,K.a],[&#x27;r.names&#x27;,&#x27;{0: person …}&#x27;,K.d]];
+  F.forEach(([a,b,c],i)=&gt;{if(i/4&gt;T)return;const y=45+i*34;arr(g,23*u,110,32*u,y+14);box(g,32*u,y,28*u,28,a,c,&#x27;&#x27;,true);txt(g,b,62*u,y+19,K.x);});
+  txt(g,R?&#x27;→ .cpu().numpy()   cls 는 .astype(int)&#x27;:&#x27;&#x27;,62*u,195,K.a,&#x27;12.5px monospace&#x27;);}
+ if(S===1){txt(g,&#x27;전체 10개 → classes=[0] → 사람 3명&#x27;,2*u,22,K.d);
+  const D=[&#x27;person&#x27;,&#x27;person&#x27;,&#x27;person&#x27;,&#x27;bowl&#x27;,&#x27;bowl&#x27;,&#x27;cup&#x27;,&#x27;bowl&#x27;,&#x27;bottle&#x27;,&#x27;cup&#x27;,&#x27;bowl&#x27;];
+  D.forEach((n,i)=&gt;{const p=n===&#x27;person&#x27;;const show=p||T&lt;0.5;const x=3*u+i*9.6*u;g.globalAlpha=show?1:0.15;box(g,x,60,8.6*u,44,n,p?K.r:K.d,&#x27;&#x27;,p&amp;&amp;T&gt;0.5);g.globalAlpha=1;});
+  txt(g,T&gt;0.5?&#x27;COCO 0번 = person&#x27;:&#x27;&#x27;,3*u,140,K.x,&#x27;13px sans-serif&#x27;);}
+ if(S===2){txt(g,&#x27;conf 를 올리면 — store_aisle (모든 클래스)&#x27;,2*u,22,K.d);
+  const P=[[0.05,41],[0.25,10],[0.6,5]];const c=0.05+T*0.55;txt(g,&#x27;conf = &#x27;+c.toFixed(2),3*u,52,K.a,&#x27;bold 14px sans-serif&#x27;);
+  P.forEach(([v,n],i)=&gt;{const on=c&gt;=v-0.001;hbar(g,30*u,70+i*34,55*u,22,n/41,on?K.b:K.z,&#x27;conf &#x27;+v,n+&#x27;개&#x27;);});
+  txt(g,R?&#x27;낮추면 오탐 ↑   높이면 놓침 ↑&#x27;:&#x27;&#x27;,3*u,190,K.x,&#x27;13px sans-serif&#x27;);}
+}
+async function play(s,ms,n){S=s;await tween(n||20,ms||70,t=&gt;{T=t;draw();});}
+
+steps([
+ {n:&#x27;① Results 구조&#x27;,vt:&#x27;값 꺼내기&#x27;,run:()=&gt;play(0,220,5),
+  q:[&#x27;r.boxes.cls 값이 2.0 처럼 소수일 때 이름을 얻으려면?&#x27;,[&#x27;r.names[2.0]&#x27;,&#x27;r.names[int(c)]&#x27;,&#x27;r.cls_name&#x27;],1,&#x27;names 딕셔너리의 키는 정수입니다. int 로 바꾼 뒤 r.names[번호] 로 찾습니다.&#x27;],
+  kv:[[&#x27;xyxy&#x27;,&#x27;(10, 4)&#x27;],[&#x27;conf&#x27;,&#x27;0.87 0.84 0.81 …&#x27;],[&#x27;cls&#x27;,&#x27;0 0 0 45 45 …&#x27;]],st:[&#x27;ok&#x27;,&#x27;.cpu().numpy() → int → names&#x27;],
+  code:`xyxy = r.boxes.xyxy.&lt;span class=&quot;hl&quot;&gt;cpu&lt;/span&gt;().numpy()\ncls = r.boxes.cls.cpu().numpy().astype(&lt;span class=&quot;hl&quot;&gt;int&lt;/span&gt;)\nnames = [r.&lt;span class=&quot;hl&quot;&gt;names&lt;/span&gt;[c] for c in cls]`,
+  ex:&#x27;&lt;p&gt;GPU 에서 실행하면 텐서가 GPU 메모리에 있습니다. numpy 로 바꾸기 전에 반드시 .cpu() 로 옮깁니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;② 사람만 — classes=[0]&#x27;,vt:&#x27;10 → 3&#x27;,run:()=&gt;play(1,90,14),
+  q:[&#x27;SafetyCam 이 predict 에 classes=[0] 을 주는 이유는?&#x27;,[&#x27;속도가 2배가 되어서&#x27;,&#x27;관심 대상이 사람뿐이라서&#x27;,&#x27;오류를 막으려고&#x27;],1,&#x27;그릇 · 컵은 안전 감시와 관계없습니다. 처음부터 사람 (0번) 만 남기면 뒤 단계가 단순해집니다.&#x27;],
+  kv:[[&#x27;전체&#x27;,&#x27;10개&#x27;],[&#x27;사람만&#x27;,&#x27;3명&#x27;]],st:[&#x27;ok&#x27;,&#x27;classes=[0]&#x27;],
+  code:`r_person = yolo.predict(frame, &lt;span class=&quot;hl&quot;&gt;classes=[0]&lt;/span&gt;, verbose=False)[0]`,
+  ex:&#x27;&lt;p&gt;Day 2 이후에는 직접 학습한 클래스 (person · helmet · head) 번호를 씁니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;③ conf 손잡이&#x27;,vt:&#x27;오탐 ↔ 놓침&#x27;,run:()=&gt;play(2,80,20),
+  q:[&#x27;conf 를 0.25 → 0.6 으로 올리면?&#x27;,[&#x27;오탐이 늘어난다&#x27;,&#x27;놓침이 늘어난다&#x27;,&#x27;변화 없다&#x27;],1,&#x27;확실한 것만 남아 오탐은 줄지만, 가려진 사람처럼 점수가 낮은 진짜도 버려 놓침이 늘어납니다.&#x27;],
+  kv:[[&#x27;0.05&#x27;,&#x27;41개&#x27;],[&#x27;0.25&#x27;,&#x27;10개&#x27;],[&#x27;0.6&#x27;,&#x27;5개&#x27;],[&#x27;v0.1&#x27;,&#x27;0.35&#x27;]],st:[&#x27;warn&#x27;,&#x27;안전 제품: 놓침 = 경보 없는 사고&#x27;],
+  code:`def count_people(model, frames, conf):\n    counts = []\n    for f in frames:\n        r = model.predict(f, &lt;span class=&quot;hl&quot;&gt;conf=conf&lt;/span&gt;, classes=[0], verbose=False)[0]\n        counts.append(len(r.boxes))\n    return float(np.mean(counts))`,
+  ex:&#x27;&lt;p&gt;직접 구현 4-1 로 conf 를 0.1 → 0.7 바꾸며 프레임당 사람 수를 그립니다. Day 3 에 정확도 (mAP) 를 재서 다시 정합니다.&lt;/p&gt;&#x27;},
+]);
+
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe></section>
+<section class="lesson" id="d1-5" data-title="D1-5 Detector 모듈 만들기"><iframe title="D1-5 Detector 모듈 만들기" loading="lazy" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;ko&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;UTF-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot;&gt;
+&lt;title&gt;Detector 모듈 만들기 — YOLOv8 Edge Day 1&lt;/title&gt;
+&lt;style&gt;
+  :root{--bg:#0b1220;--panel:#111a2e;--line:#1f2b45;--text:#dbe4f0;--dim:#8a9bb8;--amber:#f5b942;--teal:#2dd4bf;--blue:#60a5fa;--green:#4ade80;--red:#f87171;--purple:#c084fc;--mono:&quot;Consolas&quot;,&quot;D2Coding&quot;,&quot;JetBrains Mono&quot;,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:&quot;Pretendard&quot;,&quot;Noto Sans KR&quot;,&quot;Segoe UI&quot;,sans-serif;font-size:15px;line-height:1.55}
+  .app{max-width:1100px;margin:0 auto;padding:22px 20px 40px}
+  @media(max-width:520px){.app{padding:16px 12px 30px}}
+  h1{color:var(--amber);font-size:24px;margin:0 0 6px}
+  .sub{color:var(--dim);margin:0 0 14px}
+  .sub code,.explain code,.note code{font-family:var(--mono);color:var(--blue)}
+  .pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .pill{border:1px solid;border-radius:999px;padding:4px 12px;font-size:13px;font-family:var(--mono);max-width:100%;overflow-wrap:anywhere}
+  .pill.teal{color:var(--teal);border-color:var(--teal)}.pill.amber{color:var(--amber);border-color:var(--amber)}.pill.blue{color:var(--blue);border-color:var(--blue)}.pill.red{color:var(--red);border-color:var(--red)}.pill.green{color:var(--green);border-color:var(--green)}.pill.purple{color:var(--purple);border-color:var(--purple)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px;min-width:0}
+  @media(max-width:520px){.panel{padding:12px 10px}}
+  .panel h2{font-size:14px;color:var(--dim);margin:0 0 10px;font-weight:600}
+  .presets{display:flex;flex-wrap:wrap;gap:8px}
+  button{background:#172239;border:1px solid #2a3a5c;color:var(--text);border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  button:hover{border-color:var(--amber)}button.active{background:#3a2e12;border-color:var(--amber);color:var(--amber)}
+  button.run{background:#123d33;border-color:var(--teal);color:var(--teal);font-weight:700}
+  button.sel{background:#123d33;border-color:var(--teal);color:var(--teal)}
+  button:disabled{opacity:.4;cursor:default}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  .grid{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .grid&gt;*{min-width:0}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.two{grid-template-columns:1fr}}
+  .two&gt;*{min-width:0}
+  canvas{width:100%;display:block;background:#0a0f1c;border:1px solid var(--line);border-radius:8px}
+  svg{max-width:100%}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+  .lab{font-size:13px;color:var(--dim)}
+  .sl{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;margin:8px 0}
+  .sl label{color:var(--amber);width:70px;flex:none}
+  .sl input{flex:1;min-width:60px;accent-color:var(--amber)}
+  .sl output{width:64px;text-align:right;flex:none}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-family:var(--mono);font-size:13.5px}
+  .kv span:nth-child(odd){color:var(--dim)}
+  .kv b{font-weight:600;overflow-wrap:anywhere}
+  .code{font-family:var(--mono);background:#0a0f1c;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px;white-space:pre-wrap;min-height:64px;overflow-wrap:anywhere}
+  .code .g{color:var(--green)}.code .e{color:var(--red)}.code .c{color:#5d7292}.code .a{color:var(--amber)}.code .b{color:var(--blue)}.code .t{color:var(--teal)}
+  .code .hl{background:#3a2e12;color:var(--amber);border-radius:3px;padding:0 2px}
+  .status{border-radius:8px;padding:10px 12px;font-size:14px;border:1px solid var(--line);min-height:44px;overflow-wrap:anywhere;white-space:pre-line}
+  .status.ok{border-color:var(--green);color:var(--green);background:#0d2216}.status.info{border-color:var(--teal);color:var(--teal);background:#0f2a27}.status.warn{border-color:var(--red);color:var(--red);background:#2a1212}
+  .explain p{margin:6px 0}.explain b.teal{color:var(--teal)}.explain b.amber{color:var(--amber)}.explain b.green{color:var(--green)}.explain b.red{color:var(--red)}.explain b.blue{color:var(--blue)}.explain b.purple{color:var(--purple)}
+  table.tt{border-collapse:collapse;font-family:var(--mono);font-size:13px;width:100%}
+  table.tt th,table.tt td{border:1px solid var(--line);padding:4px 6px;text-align:center}
+  table.tt th{color:var(--dim);font-weight:600;background:#0e1628}
+  table.tt tr.cur td{background:#2a2210}
+  .ok1{color:var(--green)}.bad1{color:var(--red)}.dim{color:var(--dim)}
+  .scroll{overflow-x:auto;max-width:100%}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  .note{font-size:12.5px;color:var(--dim);border-left:3px solid var(--amber);padding:4px 10px;margin-top:10px}
+  .chk{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--dim)}
+  .chk input{accent-color:var(--amber)}
+  .ctl button{font-family:var(--mono)}
+  input[type=number],input.num,select{background:#0a0f1c;border:1px solid #2a3a5c;color:var(--text);border-radius:6px;padding:4px 6px;font-family:var(--mono);font-size:13px;width:74px}
+  select{width:auto}
+  .seg{display:inline-flex;flex-wrap:wrap;gap:4px}
+  .seg button{padding:5px 10px}
+  .mono{font-family:var(--mono)}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .arr{color:var(--dim);font-family:var(--mono);flex:none}
+  .fb{border:1px solid #2a3a5c;border-radius:8px;padding:7px 10px;background:#0a0f1c;font-family:var(--mono);font-size:13px;transition:all .3s;min-width:0;overflow-wrap:anywhere}
+  .fb small{display:block;color:var(--dim);font-size:11.5px;font-family:inherit}
+  .fb.hot{border-color:var(--amber);background:#3a2e12;color:var(--amber);box-shadow:0 0 0 2px #f5b94233}
+  .fb.done{border-color:var(--teal);color:var(--teal)}
+  .fb.bad{border-color:var(--red);color:var(--red);background:#2a1212}
+  .fb.off{opacity:.35}
+  .cells{display:flex;flex-wrap:wrap;gap:4px}
+  .cell{min-width:38px;height:30px;padding:0 6px;border:1px solid #2a3a5c;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:13px;background:#0a0f1c;transition:all .25s}
+  .cell.hot{border-color:var(--amber);background:#3a2e12;color:var(--amber)}
+  .cell.w{border-color:#3b6aa8;color:var(--blue)}.cell.bb{border-color:#7a5a2a;color:var(--amber)}
+.goals ol{margin:4px 0 0 18px;padding:0;font-size:13.5px;line-height:1.75;color:var(--text)}
+.goals ol li b{color:var(--amber)}
+#quiz .q{margin:0 0 8px;font-size:14px;line-height:1.55}
+#quiz .opts{display:flex;flex-direction:column;gap:6px}
+#quiz .opts button{text-align:left;background:#0b1220;border:1px solid #334155;color:var(--text);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer}
+#quiz .opts button:hover:not(:disabled){border-color:var(--teal)}
+#quiz .opts button.ok{border-color:#34d399;background:#0f2a22;color:#6ee7b7}
+#quiz .opts button.no{border-color:#f87171;background:#2a1215;color:#fca5a5}
+#quiz .why{margin:8px 0 0;font-size:13px;line-height:1.6;color:var(--text)}
+.tagrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:12px;color:var(--dim)}
+.kv .wait{grid-column:1/-1;color:var(--dim);font-size:12.5px}
+
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class=&quot;app&quot;&gt;
+&lt;div id=&quot;root&quot;&gt;&lt;/div&gt;
+
+&lt;/div&gt;
+&lt;script&gt;
+
+const $=s=&gt;document.querySelector(s), $$=s=&gt;[...document.querySelectorAll(s)];
+const RM=window.matchMedia&amp;&amp;window.matchMedia(&#x27;(prefers-reduced-motion: reduce)&#x27;).matches;
+const sleep=ms=&gt;new Promise(r=&gt;setTimeout(r,RM?Math.min(ms,80):ms));
+let busy=false, timer=null;
+function setStatus(c,m){const s=$(&#x27;#status&#x27;);s.className=&#x27;status &#x27;+c;s.innerHTML=m;}
+function setCode(h){$(&#x27;#code&#x27;).innerHTML=h;}
+function fitCanvas(c){const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;const w=Math.max(10,Math.round(r.width*d)),h=Math.max(10,Math.round(r.height*d));if(c.width!==w||c.height!==h){c.width=w;c.height=h;}const g=c.getContext(&#x27;2d&#x27;);g.setTransform(d,0,0,d,0,0);return [g,r.width,r.height];}
+function initPresets(P,stop){$(&#x27;#presets&#x27;).innerHTML=P.map(p=&gt;`&lt;button type=&quot;button&quot;&gt;${p.n}&lt;/button&gt;`).join(&#x27;&#x27;);
+  $$(&#x27;#presets button&#x27;).forEach((b,i)=&gt;b.onclick=async()=&gt;{if(busy)return;busy=true;if(stop)stop();$$(&#x27;#presets button&#x27;).forEach(x=&gt;x.classList.toggle(&#x27;active&#x27;,x===b));$(&#x27;#explain&#x27;).innerHTML=P[i].ex;try{await P[i].run();}finally{busy=false;}});}
+const esc=s=&gt;String(s).replace(/&amp;/g,&#x27;&amp;amp;&#x27;).replace(/&lt;/g,&#x27;&amp;lt;&#x27;).replace(/&gt;/g,&#x27;&amp;gt;&#x27;);
+const fmt=n=&gt;n.toLocaleString(&#x27;en-US&#x27;);
+function stopTimer(){if(timer){clearInterval(timer);timer=null;}}
+/* Day 2 · 3 공통 — 교시 흐름 (노트북 순서) + 먼저 예측 + 실측 공개 */
+const K={b:&#x27;#60a5fa&#x27;,a:&#x27;#f59e0b&#x27;,g:&#x27;#34d399&#x27;,r:&#x27;#f87171&#x27;,p:&#x27;#c084fc&#x27;,t:&#x27;#2dd4bf&#x27;,d:&#x27;#8a9bb8&#x27;,x:&#x27;#dbe4f0&#x27;,l:&#x27;#334155&#x27;,bg:&#x27;#111a2e&#x27;,z:&#x27;#1f2b45&#x27;};
+let R=false, CUR=null;
+function layout(o){document.getElementById(&#x27;root&#x27;).innerHTML=`
+&lt;h1&gt;${o.h1}&lt;/h1&gt;&lt;p class=&quot;sub&quot;&gt;${o.sub}&lt;/p&gt;
+&lt;div class=&quot;panel goals&quot;&gt;&lt;h2&gt;이 교시에서 배우는 것&lt;/h2&gt;&lt;ol&gt;${o.goals.map(g=&gt;`&lt;li&gt;${g}&lt;/li&gt;`).join(&#x27;&#x27;)}&lt;/ol&gt;&lt;/div&gt;
+&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;교시 흐름 — 노트북 순서대로 (누르면 재생)&lt;/h2&gt;&lt;div class=&quot;presets&quot; id=&quot;presets&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;div class=&quot;panel&quot;&gt;&lt;h2 id=&quot;vt&quot;&gt;그림&lt;/h2&gt;&lt;canvas id=&quot;cv&quot; style=&quot;height:${o.h||250}px&quot;&gt;&lt;/canvas&gt;&lt;/div&gt;
+&lt;div class=&quot;grid&quot;&gt;
+ &lt;div&gt;&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;🤔 먼저 예측 — 고르면 실측값이 나옵니다&lt;/h2&gt;&lt;div id=&quot;quiz&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;강사 실측 (노트북 실행 결과)&lt;/h2&gt;&lt;div class=&quot;kv&quot; id=&quot;kv&quot;&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div&gt;&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;노트북 코드&lt;/h2&gt;&lt;div class=&quot;code&quot; id=&quot;code&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;상태&lt;/h2&gt;&lt;div class=&quot;status info&quot; id=&quot;status&quot;&gt;단계를 누르세요.&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&quot;panel explain&quot; id=&quot;explain&quot;&gt;&lt;/div&gt;`;}
+function showKV(rows){$(&#x27;#kv&#x27;).innerHTML=rows.map(([k,v])=&gt;`&lt;span&gt;${k}&lt;/span&gt;&lt;b&gt;${v}&lt;/b&gt;`).join(&#x27;&#x27;);}
+function reveal(){if(!CUR||R)return;R=true;showKV(CUR.kv);setCode(CUR.code);$(&#x27;#explain&#x27;).innerHTML=CUR.ex;if(CUR.st)setStatus(CUR.st[0],CUR.st[1]);if(window.draw)draw();}
+function ask(q){const [qs,opts,ans,why]=q;
+  $(&#x27;#quiz&#x27;).innerHTML=`&lt;p class=&quot;q&quot;&gt;${qs}&lt;/p&gt;&lt;div class=&quot;opts&quot;&gt;${opts.map((o,i)=&gt;`&lt;button type=&quot;button&quot; data-i=&quot;${i}&quot;&gt;${o}&lt;/button&gt;`).join(&#x27;&#x27;)}&lt;/div&gt;&lt;p class=&quot;why&quot; hidden&gt;&lt;/p&gt;`;
+  $$(&#x27;#quiz .opts button&#x27;).forEach(b=&gt;b.onclick=()=&gt;{const i=+b.dataset.i;$$(&#x27;#quiz .opts button&#x27;).forEach((x,j)=&gt;{x.disabled=true;x.classList.toggle(&#x27;ok&#x27;,j===ans);x.classList.toggle(&#x27;no&#x27;,j===i&amp;&amp;i!==ans);});
+    const w=$(&#x27;#quiz .why&#x27;);w.hidden=false;w.innerHTML=(i===ans?&#x27;✅ 맞았습니다. &#x27;:&#x27;❌ 다시 생각해 봅시다. &#x27;)+why;reveal();});}
+function steps(P){$(&#x27;#presets&#x27;).innerHTML=P.map(p=&gt;`&lt;button type=&quot;button&quot;&gt;${p.n}&lt;/button&gt;`).join(&#x27;&#x27;);
+  $$(&#x27;#presets button&#x27;).forEach((b,i)=&gt;b.onclick=async()=&gt;{if(busy)return;busy=true;stopTimer();const p=P[i];CUR=p;R=false;
+    $$(&#x27;#presets button&#x27;).forEach(x=&gt;x.classList.toggle(&#x27;active&#x27;,x===b));$(&#x27;#vt&#x27;).textContent=p.vt||p.n;$(&#x27;#explain&#x27;).innerHTML=&#x27;&lt;p class=&quot;dim&quot;&gt;예측을 고르면 이 단계의 해설이 나타납니다.&lt;/p&gt;&#x27;;setCode(&#x27;&lt;span class=&quot;c&quot;&gt;# 예측을 고르면 이 단계의 노트북 코드가 나타납니다&lt;/span&gt;&#x27;);
+    $(&#x27;#kv&#x27;).innerHTML=&#x27;&lt;span class=&quot;wait&quot;&gt;왼쪽 위 예측을 먼저 고르세요 — 고르면 실측값이 나타납니다.&lt;/span&gt;&#x27;;setStatus(&#x27;info&#x27;,p.s0||&#x27;애니메이션을 보고 예측을 골라 보세요.&#x27;);ask(p.q);
+    try{await p.run();}finally{busy=false;}});
+  $(&#x27;#presets button&#x27;).click();}
+function cv(){const [g,W,H]=fitCanvas($(&#x27;#cv&#x27;));g.clearRect(0,0,W,H);g.textAlign=&#x27;left&#x27;;g.lineWidth=1;return [g,W,H];}
+function box(g,x,y,w,h,t,c,sub,on){g.fillStyle=on?c+&#x27;33&#x27;:K.bg;g.strokeStyle=c;g.lineWidth=on?2.5:1.2;g.beginPath();g.roundRect(x,y,w,h,7);g.fill();g.stroke();g.lineWidth=1;
+  g.fillStyle=K.x;g.font=&#x27;12px sans-serif&#x27;;g.textAlign=&#x27;center&#x27;;g.fillText(t,x+w/2,y+h/2+(sub?-3:4));if(sub){g.fillStyle=K.d;g.font=&#x27;10.5px sans-serif&#x27;;g.fillText(sub,x+w/2,y+h/2+12);}g.textAlign=&#x27;left&#x27;;}
+function arr(g,x1,y1,x2,y2,c){g.strokeStyle=c||K.d;g.fillStyle=c||K.d;g.lineWidth=1.5;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();const a=Math.atan2(y2-y1,x2-x1);g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-8*Math.cos(a-.4),y2-8*Math.sin(a-.4));g.lineTo(x2-8*Math.cos(a+.4),y2-8*Math.sin(a+.4));g.fill();g.lineWidth=1;}
+function txt(g,s,x,y,c,f,al){g.fillStyle=c||K.x;g.font=f||&#x27;12px sans-serif&#x27;;g.textAlign=al||&#x27;left&#x27;;g.fillText(s,x,y);g.textAlign=&#x27;left&#x27;;}
+function hbar(g,x,y,w,h,frac,c,label,val){g.fillStyle=K.z;g.fillRect(x,y,w,h);g.fillStyle=c;g.fillRect(x,y,Math.max(0,w*Math.min(1,frac)),h);if(label)txt(g,label,x-6,y+h/2+4,K.x,&#x27;12px sans-serif&#x27;,&#x27;right&#x27;);if(val)txt(g,val,x+w*Math.min(1,frac)+6,y+h/2+4,K.x,&#x27;12px sans-serif&#x27;);}
+async function tween(n,ms,f){for(let k=1;k&lt;=n;k++){f(k/n);await sleep(ms);}}
+window.__d1={};
+
+layout({h1:&#x27;Detector 모듈 만들기&#x27;,sub:&#x27;5교시 노트북 순서: Step 1 노트북 → 파일 → Step 2 Detection → Step 3 Detector → 직접 구현 5-1 detect. 🎞 classroom (강의실)&#x27;,
+ goals:[&#x27;&lt;b&gt;%%writefile&lt;/b&gt; 로 셀을 제품 파일에 저장하고 &lt;b&gt;load()&lt;/b&gt; 로 불러온다&#x27;,&#x27;&lt;b&gt;Detection&lt;/b&gt; = 상자 · 클래스 · 이름 · 점수 + wh · foot&#x27;,&#x27;&lt;b&gt;detect(frame) → Detection 목록&lt;/b&gt; — 이 약속은 Day 7 까지 그대로&#x27;]});
+let S=0,T=0;
+function draw(){const [g,W,H]=cv();const u=W/100;
+ if(S===0){txt(g,&#x27;노트북 셀 → 파일 → import&#x27;,2*u,22,K.d);
+  box(g,3*u,55,26*u,70,&#x27;%%writefile&#x27;,&#x27;#c084fc&#x27;,&#x27;detector.py&#x27;,true);if(T&gt;0.33){arr(g,29*u,90,36*u,90);box(g,36*u,55,26*u,70,&#x27;safetycam/&#x27;,&#x27;#60a5fa&#x27;,&#x27;detector.py 파일&#x27;,true);}
+  if(T&gt;0.66){arr(g,62*u,90,69*u,90);box(g,69*u,55,27*u,70,&#x27;load()&#x27;,&#x27;#34d399&#x27;,&#x27;import · 다시 불러오기&#x27;,true);}
+  txt(g,R?&#x27;-a 를 붙이면 파일 뒤에 덧붙인다 (Detector 클래스)&#x27;:&#x27;&#x27;,3*u,165,K.a,&#x27;12.5px sans-serif&#x27;);}
+ if(S===1){txt(g,&#x27;Detection — 상자 하나를 담는 상자&#x27;,2*u,22,K.d);const x1=30*u,y1=38,w=16*u,h=150;
+  g.strokeStyle=K.r;g.lineWidth=2.5;g.strokeRect(x1,y1,w,h);g.lineWidth=1;
+  if(T&gt;0.3){g.fillStyle=K.a;g.beginPath();g.arc(x1+w/2,y1+h/2,5,0,7);g.fill();txt(g,&#x27;center&#x27;,x1+w+8,y1+h/2+4,K.a);}
+  if(T&gt;0.6){g.fillStyle=K.g;g.beginPath();g.arc(x1+w/2,y1+h,6,0,7);g.fill();txt(g,&#x27;foot ((x1+x2)/2, y2)&#x27;,x1+w+8,y1+h,K.g);}
+  txt(g,&#x27;(x1, y1)&#x27;,x1-6,y1-4,K.x,&#x27;11px sans-serif&#x27;,&#x27;right&#x27;);
+  txt(g,R?&#x27;wh = (x2 − x1, y2 − y1)&#x27;:&#x27;&#x27;,62*u,70,K.x,&#x27;13px monospace&#x27;);txt(g,R?&#x27;frozen=True → 바꿀 수 없음&#x27;:&#x27;&#x27;,62*u,100,K.x,&#x27;13px sans-serif&#x27;);}
+ if(S===2){txt(g,&#x27;Detector — 겉은 그대로, 속만 바뀐다&#x27;,2*u,22,K.d);
+  box(g,3*u,70,18*u,60,&#x27;frame&#x27;,K.b,&#x27;&#x27;,true);arr(g,21*u,100,28*u,100);g.strokeStyle=K.x;g.setLineDash([5,4]);g.strokeRect(28*u,40,40*u,120);g.setLineDash([]);
+  txt(g,&#x27;detect(frame)&#x27;,48*u,58,K.x,&#x27;bold 12px sans-serif&#x27;,&#x27;center&#x27;);
+  const inner=T&lt;0.5?[&#x27;Day 1&#x27;,&#x27;Ultralytics predict&#x27;,K.p]:[&#x27;Day 4 · 5&#x27;,&#x27;TensorRT 엔진&#x27;,K.g];box(g,32*u,78,32*u,58,inner[0],inner[2],inner[1],true);
+  arr(g,68*u,100,75*u,100);box(g,75*u,70,22*u,60,&#x27;list[Detection]&#x27;,K.a,&#x27;&#x27;,true);}
+}
+async function play(s,ms,n){S=s;await tween(n||20,ms||70,t=&gt;{T=t;draw();});}
+
+steps([
+ {n:&#x27;① 노트북 → 파일&#x27;,vt:&#x27;%%writefile&#x27;,run:()=&gt;play(0,200,6),
+  q:[&#x27;detector.py 를 고친 뒤 새 내용이 반영되려면?&#x27;,[&#x27;아무것도 안 해도 된다&#x27;,&#x27;load(&quot;safetycam.detector&quot;) 로 다시 불러온다&#x27;,&#x27;노트북을 새로 만든다&#x27;],1,&#x27;파이썬은 한 번 import 한 모듈을 기억합니다. 파일을 고쳤으면 load() (= importlib.reload) 로 다시 불러와야 합니다.&#x27;],
+  kv:[[&#x27;%%writefile&#x27;,&#x27;새로 쓰기 (덮어씀)&#x27;],[&#x27;%%writefile -a&#x27;,&#x27;덧붙이기&#x27;],[&#x27;load()&#x27;,&#x27;다시 불러오기&#x27;]],st:[&#x27;ok&#x27;,&#x27;제품 코드는 파일로&#x27;],
+  code:`&lt;span class=&quot;hl&quot;&gt;%%writefile&lt;/span&gt; safetycam-edge/safetycam/detector.py\nfrom dataclasses import dataclass\n...`,
+  ex:&#x27;&lt;p&gt;파일로 만들어야 Day 4 에 Jetson 으로 옮겨 그대로 실행할 수 있습니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;② Detection&#x27;,vt:&#x27;가운데 · 발 위치&#x27;,run:()=&gt;play(1,150,10),
+  q:[&#x27;위험 구역 침입 판단에 상자의 가운데가 아니라 발 위치 (foot) 를 쓰는 이유는?&#x27;,[&#x27;계산이 쉬워서&#x27;,&#x27;사람이 서 있는 바닥 지점이 발이라서&#x27;,&#x27;상자보다 작아서&#x27;],1,&#x27;구역은 바닥에 그립니다. 사람이 바닥 어디에 서 있는지는 상자의 아래쪽 가운데 ((x1+x2)/2, y2) 가 가장 잘 나타냅니다 (Day 6).&#x27;],
+  kv:[[&#x27;xyxy&#x27;,&#x27;(491, 159, 605, 354)&#x27;],[&#x27;wh&#x27;,&#x27;(114, 195)&#x27;],[&#x27;foot&#x27;,&#x27;(548.0, 354)&#x27;]],st:[&#x27;ok&#x27;,&#x27;foot = 아래쪽 가운데&#x27;],
+  code:`@&lt;span class=&quot;hl&quot;&gt;dataclass&lt;/span&gt;(frozen=True)\nclass Detection:\n    xyxy: tuple; cls: int; name: str; conf: float\n    @property\n    def foot(self):\n        x1, y1, x2, y2 = self.xyxy\n        return ((x1 + x2) / 2, &lt;span class=&quot;hl&quot;&gt;y2&lt;/span&gt;)`,
+  ex:&#x27;&lt;p&gt;@property 를 붙이면 &lt;code&gt;d.foot&lt;/code&gt; 처럼 괄호 없이 값처럼 읽습니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;③ Detector.detect&#x27;,vt:&#x27;겉과 속&#x27;,run:()=&gt;play(2,100,20),
+  q:[&#x27;Day 4 에 Detector 속을 TensorRT 로 바꾸면 6교시 영상 루프는?&#x27;,[&#x27;다시 짜야 한다&#x27;,&#x27;그대로 쓴다 — detect(frame) → Detection 목록 약속이 같아서&#x27;,&#x27;지워야 한다&#x27;],1,&#x27;영상 루프는 detect 를 부르기만 합니다. 겉 (약속) 이 같으면 속을 바꿔도 나머지는 고칠 필요가 없습니다.&#x27;],
+  kv:[[&#x27;classroom&#x27;,&#x27;사람 4명&#x27;],[&#x27;conf&#x27;,&#x27;0.35&#x27;],[&#x27;classes&#x27;,&#x27;[0]&#x27;]],st:[&#x27;ok&#x27;,&#x27;약속: frame → list[Detection]&#x27;],
+  code:`def detect(self, frame):\n    r = self.model.predict(frame, conf=self.conf, classes=self.classes, ...)[0]\n    xyxy = r.boxes.xyxy.cpu().numpy() ...\n    return [&lt;span class=&quot;hl&quot;&gt;Detection&lt;/span&gt;(...) for i in range(len(cls))]`,
+  ex:&#x27;&lt;p&gt;직접 구현 5-1 은 4교시 빈칸 4 와 같은 일을 클래스 안에서 합니다.&lt;/p&gt;&#x27;},
+]);
+
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe></section>
+<section class="lesson" id="d1-6" data-title="D1-6 영상 루프와 그리기"><iframe title="D1-6 영상 루프와 그리기" loading="lazy" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;ko&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;UTF-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot;&gt;
+&lt;title&gt;영상 루프와 그리기 — YOLOv8 Edge Day 1&lt;/title&gt;
+&lt;style&gt;
+  :root{--bg:#0b1220;--panel:#111a2e;--line:#1f2b45;--text:#dbe4f0;--dim:#8a9bb8;--amber:#f5b942;--teal:#2dd4bf;--blue:#60a5fa;--green:#4ade80;--red:#f87171;--purple:#c084fc;--mono:&quot;Consolas&quot;,&quot;D2Coding&quot;,&quot;JetBrains Mono&quot;,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:&quot;Pretendard&quot;,&quot;Noto Sans KR&quot;,&quot;Segoe UI&quot;,sans-serif;font-size:15px;line-height:1.55}
+  .app{max-width:1100px;margin:0 auto;padding:22px 20px 40px}
+  @media(max-width:520px){.app{padding:16px 12px 30px}}
+  h1{color:var(--amber);font-size:24px;margin:0 0 6px}
+  .sub{color:var(--dim);margin:0 0 14px}
+  .sub code,.explain code,.note code{font-family:var(--mono);color:var(--blue)}
+  .pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .pill{border:1px solid;border-radius:999px;padding:4px 12px;font-size:13px;font-family:var(--mono);max-width:100%;overflow-wrap:anywhere}
+  .pill.teal{color:var(--teal);border-color:var(--teal)}.pill.amber{color:var(--amber);border-color:var(--amber)}.pill.blue{color:var(--blue);border-color:var(--blue)}.pill.red{color:var(--red);border-color:var(--red)}.pill.green{color:var(--green);border-color:var(--green)}.pill.purple{color:var(--purple);border-color:var(--purple)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px;min-width:0}
+  @media(max-width:520px){.panel{padding:12px 10px}}
+  .panel h2{font-size:14px;color:var(--dim);margin:0 0 10px;font-weight:600}
+  .presets{display:flex;flex-wrap:wrap;gap:8px}
+  button{background:#172239;border:1px solid #2a3a5c;color:var(--text);border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  button:hover{border-color:var(--amber)}button.active{background:#3a2e12;border-color:var(--amber);color:var(--amber)}
+  button.run{background:#123d33;border-color:var(--teal);color:var(--teal);font-weight:700}
+  button.sel{background:#123d33;border-color:var(--teal);color:var(--teal)}
+  button:disabled{opacity:.4;cursor:default}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  .grid{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .grid&gt;*{min-width:0}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.two{grid-template-columns:1fr}}
+  .two&gt;*{min-width:0}
+  canvas{width:100%;display:block;background:#0a0f1c;border:1px solid var(--line);border-radius:8px}
+  svg{max-width:100%}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+  .lab{font-size:13px;color:var(--dim)}
+  .sl{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;margin:8px 0}
+  .sl label{color:var(--amber);width:70px;flex:none}
+  .sl input{flex:1;min-width:60px;accent-color:var(--amber)}
+  .sl output{width:64px;text-align:right;flex:none}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-family:var(--mono);font-size:13.5px}
+  .kv span:nth-child(odd){color:var(--dim)}
+  .kv b{font-weight:600;overflow-wrap:anywhere}
+  .code{font-family:var(--mono);background:#0a0f1c;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px;white-space:pre-wrap;min-height:64px;overflow-wrap:anywhere}
+  .code .g{color:var(--green)}.code .e{color:var(--red)}.code .c{color:#5d7292}.code .a{color:var(--amber)}.code .b{color:var(--blue)}.code .t{color:var(--teal)}
+  .code .hl{background:#3a2e12;color:var(--amber);border-radius:3px;padding:0 2px}
+  .status{border-radius:8px;padding:10px 12px;font-size:14px;border:1px solid var(--line);min-height:44px;overflow-wrap:anywhere;white-space:pre-line}
+  .status.ok{border-color:var(--green);color:var(--green);background:#0d2216}.status.info{border-color:var(--teal);color:var(--teal);background:#0f2a27}.status.warn{border-color:var(--red);color:var(--red);background:#2a1212}
+  .explain p{margin:6px 0}.explain b.teal{color:var(--teal)}.explain b.amber{color:var(--amber)}.explain b.green{color:var(--green)}.explain b.red{color:var(--red)}.explain b.blue{color:var(--blue)}.explain b.purple{color:var(--purple)}
+  table.tt{border-collapse:collapse;font-family:var(--mono);font-size:13px;width:100%}
+  table.tt th,table.tt td{border:1px solid var(--line);padding:4px 6px;text-align:center}
+  table.tt th{color:var(--dim);font-weight:600;background:#0e1628}
+  table.tt tr.cur td{background:#2a2210}
+  .ok1{color:var(--green)}.bad1{color:var(--red)}.dim{color:var(--dim)}
+  .scroll{overflow-x:auto;max-width:100%}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  .note{font-size:12.5px;color:var(--dim);border-left:3px solid var(--amber);padding:4px 10px;margin-top:10px}
+  .chk{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--dim)}
+  .chk input{accent-color:var(--amber)}
+  .ctl button{font-family:var(--mono)}
+  input[type=number],input.num,select{background:#0a0f1c;border:1px solid #2a3a5c;color:var(--text);border-radius:6px;padding:4px 6px;font-family:var(--mono);font-size:13px;width:74px}
+  select{width:auto}
+  .seg{display:inline-flex;flex-wrap:wrap;gap:4px}
+  .seg button{padding:5px 10px}
+  .mono{font-family:var(--mono)}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .arr{color:var(--dim);font-family:var(--mono);flex:none}
+  .fb{border:1px solid #2a3a5c;border-radius:8px;padding:7px 10px;background:#0a0f1c;font-family:var(--mono);font-size:13px;transition:all .3s;min-width:0;overflow-wrap:anywhere}
+  .fb small{display:block;color:var(--dim);font-size:11.5px;font-family:inherit}
+  .fb.hot{border-color:var(--amber);background:#3a2e12;color:var(--amber);box-shadow:0 0 0 2px #f5b94233}
+  .fb.done{border-color:var(--teal);color:var(--teal)}
+  .fb.bad{border-color:var(--red);color:var(--red);background:#2a1212}
+  .fb.off{opacity:.35}
+  .cells{display:flex;flex-wrap:wrap;gap:4px}
+  .cell{min-width:38px;height:30px;padding:0 6px;border:1px solid #2a3a5c;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:13px;background:#0a0f1c;transition:all .25s}
+  .cell.hot{border-color:var(--amber);background:#3a2e12;color:var(--amber)}
+  .cell.w{border-color:#3b6aa8;color:var(--blue)}.cell.bb{border-color:#7a5a2a;color:var(--amber)}
+.goals ol{margin:4px 0 0 18px;padding:0;font-size:13.5px;line-height:1.75;color:var(--text)}
+.goals ol li b{color:var(--amber)}
+#quiz .q{margin:0 0 8px;font-size:14px;line-height:1.55}
+#quiz .opts{display:flex;flex-direction:column;gap:6px}
+#quiz .opts button{text-align:left;background:#0b1220;border:1px solid #334155;color:var(--text);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer}
+#quiz .opts button:hover:not(:disabled){border-color:var(--teal)}
+#quiz .opts button.ok{border-color:#34d399;background:#0f2a22;color:#6ee7b7}
+#quiz .opts button.no{border-color:#f87171;background:#2a1215;color:#fca5a5}
+#quiz .why{margin:8px 0 0;font-size:13px;line-height:1.6;color:var(--text)}
+.tagrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:12px;color:var(--dim)}
+.kv .wait{grid-column:1/-1;color:var(--dim);font-size:12.5px}
+
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class=&quot;app&quot;&gt;
+&lt;div id=&quot;root&quot;&gt;&lt;/div&gt;
+
+&lt;/div&gt;
+&lt;script&gt;
+
+const $=s=&gt;document.querySelector(s), $$=s=&gt;[...document.querySelectorAll(s)];
+const RM=window.matchMedia&amp;&amp;window.matchMedia(&#x27;(prefers-reduced-motion: reduce)&#x27;).matches;
+const sleep=ms=&gt;new Promise(r=&gt;setTimeout(r,RM?Math.min(ms,80):ms));
+let busy=false, timer=null;
+function setStatus(c,m){const s=$(&#x27;#status&#x27;);s.className=&#x27;status &#x27;+c;s.innerHTML=m;}
+function setCode(h){$(&#x27;#code&#x27;).innerHTML=h;}
+function fitCanvas(c){const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;const w=Math.max(10,Math.round(r.width*d)),h=Math.max(10,Math.round(r.height*d));if(c.width!==w||c.height!==h){c.width=w;c.height=h;}const g=c.getContext(&#x27;2d&#x27;);g.setTransform(d,0,0,d,0,0);return [g,r.width,r.height];}
+function initPresets(P,stop){$(&#x27;#presets&#x27;).innerHTML=P.map(p=&gt;`&lt;button type=&quot;button&quot;&gt;${p.n}&lt;/button&gt;`).join(&#x27;&#x27;);
+  $$(&#x27;#presets button&#x27;).forEach((b,i)=&gt;b.onclick=async()=&gt;{if(busy)return;busy=true;if(stop)stop();$$(&#x27;#presets button&#x27;).forEach(x=&gt;x.classList.toggle(&#x27;active&#x27;,x===b));$(&#x27;#explain&#x27;).innerHTML=P[i].ex;try{await P[i].run();}finally{busy=false;}});}
+const esc=s=&gt;String(s).replace(/&amp;/g,&#x27;&amp;amp;&#x27;).replace(/&lt;/g,&#x27;&amp;lt;&#x27;).replace(/&gt;/g,&#x27;&amp;gt;&#x27;);
+const fmt=n=&gt;n.toLocaleString(&#x27;en-US&#x27;);
+function stopTimer(){if(timer){clearInterval(timer);timer=null;}}
+/* Day 2 · 3 공통 — 교시 흐름 (노트북 순서) + 먼저 예측 + 실측 공개 */
+const K={b:&#x27;#60a5fa&#x27;,a:&#x27;#f59e0b&#x27;,g:&#x27;#34d399&#x27;,r:&#x27;#f87171&#x27;,p:&#x27;#c084fc&#x27;,t:&#x27;#2dd4bf&#x27;,d:&#x27;#8a9bb8&#x27;,x:&#x27;#dbe4f0&#x27;,l:&#x27;#334155&#x27;,bg:&#x27;#111a2e&#x27;,z:&#x27;#1f2b45&#x27;};
+let R=false, CUR=null;
+function layout(o){document.getElementById(&#x27;root&#x27;).innerHTML=`
+&lt;h1&gt;${o.h1}&lt;/h1&gt;&lt;p class=&quot;sub&quot;&gt;${o.sub}&lt;/p&gt;
+&lt;div class=&quot;panel goals&quot;&gt;&lt;h2&gt;이 교시에서 배우는 것&lt;/h2&gt;&lt;ol&gt;${o.goals.map(g=&gt;`&lt;li&gt;${g}&lt;/li&gt;`).join(&#x27;&#x27;)}&lt;/ol&gt;&lt;/div&gt;
+&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;교시 흐름 — 노트북 순서대로 (누르면 재생)&lt;/h2&gt;&lt;div class=&quot;presets&quot; id=&quot;presets&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;div class=&quot;panel&quot;&gt;&lt;h2 id=&quot;vt&quot;&gt;그림&lt;/h2&gt;&lt;canvas id=&quot;cv&quot; style=&quot;height:${o.h||250}px&quot;&gt;&lt;/canvas&gt;&lt;/div&gt;
+&lt;div class=&quot;grid&quot;&gt;
+ &lt;div&gt;&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;🤔 먼저 예측 — 고르면 실측값이 나옵니다&lt;/h2&gt;&lt;div id=&quot;quiz&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;강사 실측 (노트북 실행 결과)&lt;/h2&gt;&lt;div class=&quot;kv&quot; id=&quot;kv&quot;&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div&gt;&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;노트북 코드&lt;/h2&gt;&lt;div class=&quot;code&quot; id=&quot;code&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;상태&lt;/h2&gt;&lt;div class=&quot;status info&quot; id=&quot;status&quot;&gt;단계를 누르세요.&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&quot;panel explain&quot; id=&quot;explain&quot;&gt;&lt;/div&gt;`;}
+function showKV(rows){$(&#x27;#kv&#x27;).innerHTML=rows.map(([k,v])=&gt;`&lt;span&gt;${k}&lt;/span&gt;&lt;b&gt;${v}&lt;/b&gt;`).join(&#x27;&#x27;);}
+function reveal(){if(!CUR||R)return;R=true;showKV(CUR.kv);setCode(CUR.code);$(&#x27;#explain&#x27;).innerHTML=CUR.ex;if(CUR.st)setStatus(CUR.st[0],CUR.st[1]);if(window.draw)draw();}
+function ask(q){const [qs,opts,ans,why]=q;
+  $(&#x27;#quiz&#x27;).innerHTML=`&lt;p class=&quot;q&quot;&gt;${qs}&lt;/p&gt;&lt;div class=&quot;opts&quot;&gt;${opts.map((o,i)=&gt;`&lt;button type=&quot;button&quot; data-i=&quot;${i}&quot;&gt;${o}&lt;/button&gt;`).join(&#x27;&#x27;)}&lt;/div&gt;&lt;p class=&quot;why&quot; hidden&gt;&lt;/p&gt;`;
+  $$(&#x27;#quiz .opts button&#x27;).forEach(b=&gt;b.onclick=()=&gt;{const i=+b.dataset.i;$$(&#x27;#quiz .opts button&#x27;).forEach((x,j)=&gt;{x.disabled=true;x.classList.toggle(&#x27;ok&#x27;,j===ans);x.classList.toggle(&#x27;no&#x27;,j===i&amp;&amp;i!==ans);});
+    const w=$(&#x27;#quiz .why&#x27;);w.hidden=false;w.innerHTML=(i===ans?&#x27;✅ 맞았습니다. &#x27;:&#x27;❌ 다시 생각해 봅시다. &#x27;)+why;reveal();});}
+function steps(P){$(&#x27;#presets&#x27;).innerHTML=P.map(p=&gt;`&lt;button type=&quot;button&quot;&gt;${p.n}&lt;/button&gt;`).join(&#x27;&#x27;);
+  $$(&#x27;#presets button&#x27;).forEach((b,i)=&gt;b.onclick=async()=&gt;{if(busy)return;busy=true;stopTimer();const p=P[i];CUR=p;R=false;
+    $$(&#x27;#presets button&#x27;).forEach(x=&gt;x.classList.toggle(&#x27;active&#x27;,x===b));$(&#x27;#vt&#x27;).textContent=p.vt||p.n;$(&#x27;#explain&#x27;).innerHTML=&#x27;&lt;p class=&quot;dim&quot;&gt;예측을 고르면 이 단계의 해설이 나타납니다.&lt;/p&gt;&#x27;;setCode(&#x27;&lt;span class=&quot;c&quot;&gt;# 예측을 고르면 이 단계의 노트북 코드가 나타납니다&lt;/span&gt;&#x27;);
+    $(&#x27;#kv&#x27;).innerHTML=&#x27;&lt;span class=&quot;wait&quot;&gt;왼쪽 위 예측을 먼저 고르세요 — 고르면 실측값이 나타납니다.&lt;/span&gt;&#x27;;setStatus(&#x27;info&#x27;,p.s0||&#x27;애니메이션을 보고 예측을 골라 보세요.&#x27;);ask(p.q);
+    try{await p.run();}finally{busy=false;}});
+  $(&#x27;#presets button&#x27;).click();}
+function cv(){const [g,W,H]=fitCanvas($(&#x27;#cv&#x27;));g.clearRect(0,0,W,H);g.textAlign=&#x27;left&#x27;;g.lineWidth=1;return [g,W,H];}
+function box(g,x,y,w,h,t,c,sub,on){g.fillStyle=on?c+&#x27;33&#x27;:K.bg;g.strokeStyle=c;g.lineWidth=on?2.5:1.2;g.beginPath();g.roundRect(x,y,w,h,7);g.fill();g.stroke();g.lineWidth=1;
+  g.fillStyle=K.x;g.font=&#x27;12px sans-serif&#x27;;g.textAlign=&#x27;center&#x27;;g.fillText(t,x+w/2,y+h/2+(sub?-3:4));if(sub){g.fillStyle=K.d;g.font=&#x27;10.5px sans-serif&#x27;;g.fillText(sub,x+w/2,y+h/2+12);}g.textAlign=&#x27;left&#x27;;}
+function arr(g,x1,y1,x2,y2,c){g.strokeStyle=c||K.d;g.fillStyle=c||K.d;g.lineWidth=1.5;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();const a=Math.atan2(y2-y1,x2-x1);g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-8*Math.cos(a-.4),y2-8*Math.sin(a-.4));g.lineTo(x2-8*Math.cos(a+.4),y2-8*Math.sin(a+.4));g.fill();g.lineWidth=1;}
+function txt(g,s,x,y,c,f,al){g.fillStyle=c||K.x;g.font=f||&#x27;12px sans-serif&#x27;;g.textAlign=al||&#x27;left&#x27;;g.fillText(s,x,y);g.textAlign=&#x27;left&#x27;;}
+function hbar(g,x,y,w,h,frac,c,label,val){g.fillStyle=K.z;g.fillRect(x,y,w,h);g.fillStyle=c;g.fillRect(x,y,Math.max(0,w*Math.min(1,frac)),h);if(label)txt(g,label,x-6,y+h/2+4,K.x,&#x27;12px sans-serif&#x27;,&#x27;right&#x27;);if(val)txt(g,val,x+w*Math.min(1,frac)+6,y+h/2+4,K.x,&#x27;12px sans-serif&#x27;);}
+async function tween(n,ms,f){for(let k=1;k&lt;=n;k++){f(k/n);await sleep(ms);}}
+window.__d1={};
+
+layout({h1:&#x27;영상 루프와 그리기&#x27;,sub:&#x27;6교시 노트북 순서: Step 1 루프 구조 → Step 2 좌표와 그리기 → Step 3 영상 저장 → 직접 구현 6-1 run_video. 🎞 one_by_one (한 명씩 들어옴)&#x27;,
+ goals:[&#x27;영상 루프 = &lt;b&gt;읽기 → 탐지 → 그리기 → 저장&lt;/b&gt;, ok 가 False 면 멈춤&#x27;,&#x27;원점은 &lt;b&gt;왼쪽 위&lt;/b&gt;, 색은 &lt;b&gt;(B, G, R)&lt;/b&gt;, 두께 &lt;b&gt;-1&lt;/b&gt; = 채우기&#x27;,&#x27;VideoWriter 크기는 &lt;b&gt;(W, H)&lt;/b&gt;, 끝나면 &lt;b&gt;release&lt;/b&gt;&#x27;]});
+let S=0,T=0;
+function draw(){const [g,W,H]=cv();const u=W/100;
+ if(S===0){txt(g,&#x27;한 바퀴 = 한 프레임&#x27;,2*u,22,K.d);const P=[[&#x27;읽기&#x27;,&#x27;cap.read()&#x27;,K.b],[&#x27;탐지&#x27;,&#x27;detector.detect&#x27;,K.p],[&#x27;그리기&#x27;,&#x27;draw_detections&#x27;,K.a],[&#x27;저장&#x27;,&#x27;writer.write&#x27;,K.g]];
+  const k=Math.floor(T*12)%4;P.forEach(([a,b,c],i)=&gt;{const x=3*u+i*24*u;box(g,x,55,20*u,60,a,c,b,i===k);if(i&lt;3)arr(g,x+20*u,85,x+24*u,85);});
+  g.strokeStyle=K.d;g.beginPath();g.moveTo(85*u,118);g.lineTo(85*u,140);g.lineTo(13*u,140);g.lineTo(13*u,118);g.stroke();
+  txt(g,&#x27;frame &#x27;+Math.floor(T*12/4)+&#x27; → 다음 프레임&#x27;,40*u,158,K.x,&#x27;12px sans-serif&#x27;);txt(g,R?&#x27;ok == False (영상 끝) → break → release&#x27;:&#x27;&#x27;,3*u,190,K.a,&#x27;12.5px sans-serif&#x27;);}
+ if(S===1){txt(g,&#x27;OpenCV 좌표와 그리기 세 단계&#x27;,2*u,22,K.d);g.strokeStyle=K.l;g.strokeRect(4*u,40,50*u,150);
+  arr(g,4*u,40,20*u,40,K.b);arr(g,4*u,40,4*u,90,K.g);txt(g,&#x27;x →&#x27;,21*u,44,K.b);txt(g,&#x27;y ↓&#x27;,5*u,105,K.g);txt(g,&#x27;(0,0)&#x27;,4*u,34,K.x,&#x27;11px sans-serif&#x27;);
+  const x=28*u,y=80;if(T&gt;0.2){g.strokeStyle=K.r;g.lineWidth=2;g.strokeRect(x,y,10*u,95);g.lineWidth=1;}
+  if(T&gt;0.5){g.fillStyle=K.r;g.fillRect(x,y-18,14*u,18);}if(T&gt;0.8)txt(g,&#x27;person 0.89&#x27;,x+4,y-5,&#x27;#fff&#x27;,&#x27;11px sans-serif&#x27;);
+  txt(g,&#x27;① rectangle 두께 2&#x27;,60*u,80,T&gt;0.2?K.x:K.l);txt(g,&#x27;② rectangle 두께 -1&#x27;,60*u,110,T&gt;0.5?K.x:K.l);txt(g,&#x27;③ putText&#x27;,60*u,140,T&gt;0.8?K.x:K.l);
+  txt(g,R?&#x27;색 (56, 56, 255) = 빨강  ← (B, G, R)&#x27;:&#x27;&#x27;,60*u,175,K.a,&#x27;12px monospace&#x27;);}
+ if(S===2){txt(g,&#x27;VideoWriter — 크기는 (W, H)&#x27;,2*u,22,K.d);
+  box(g,4*u,50,28*u,56,&#x27;입력 영상&#x27;,K.b,&#x27;768 × 432 · 10 FPS&#x27;,true);arr(g,32*u,78,40*u,78);
+  box(g,40*u,50,28*u,56,&#x27;VideoWriter&#x27;,K.g,&#x27;(768, 432) · 10&#x27;,T&gt;0.5);arr(g,68*u,78,76*u,78);box(g,76*u,50,20*u,56,&#x27;result.mp4&#x27;,K.a,&#x27;&#x27;,T&gt;0.8);
+  txt(g,R?&#x27;(432, 768) 로 주면 → 빈 영상 · release 안 하면 → 깨진 파일&#x27;:&#x27;&#x27;,4*u,150,K.r,&#x27;12.5px sans-serif&#x27;);}
+}
+async function play(s,ms,n){S=s;await tween(n||20,ms||70,t=&gt;{T=t;draw();});}
+
+steps([
+ {n:&#x27;① 루프 구조&#x27;,vt:&#x27;네 단계 반복&#x27;,run:()=&gt;play(0,110,24),
+  q:[&#x27;while 루프는 언제 멈출까요?&#x27;,[&#x27;프레임 10장마다&#x27;,&#x27;cap.read() 의 ok 가 False 일 때 (영상 끝)&#x27;,&#x27;탐지가 0개일 때&#x27;],1,&#x27;영상 끝에서 read() 가 ok=False 를 돌려주면 break 로 나옵니다. max_frames 를 주면 그 수에서도 멈춥니다.&#x27;],
+  kv:[[&#x27;one_by_one&#x27;,&#x27;120 프레임 처리&#x27;],[&#x27;사람이 보인 프레임&#x27;,&#x27;58개&#x27;]],st:[&#x27;ok&#x27;,&#x27;읽기 → 탐지 → 그리기 → 저장&#x27;],
+  code:`with t(&quot;detect&quot;):\n    dets = &lt;span class=&quot;hl&quot;&gt;detector.detect(frame)&lt;/span&gt;\nwith t(&quot;draw&quot;):\n    vis = &lt;span class=&quot;hl&quot;&gt;draw_detections&lt;/span&gt;(frame, dets, info=...)\nwith t(&quot;write&quot;):\n    &lt;span class=&quot;hl&quot;&gt;writer.write(vis)&lt;/span&gt;`,
+  ex:&#x27;&lt;p&gt;with t(&quot;…&quot;) 는 7교시에 시간을 재는 자리입니다. 6교시에는 아무것도 하지 않는 NullTimer 가 들어갑니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;② 좌표와 그리기&#x27;,vt:&#x27;상자 · 라벨&#x27;,run:()=&gt;play(1,120,12),
+  q:[&#x27;cv2.rectangle 의 두께를 -1 로 주면?&#x27;,[&#x27;그리지 않는다&#x27;,&#x27;안을 채운다&#x27;,&#x27;점선으로 그린다&#x27;],1,&#x27;두께 -1 = 채우기. 라벨 글자 뒤의 빨간 배경을 이렇게 그린 뒤 그 위에 흰 글자를 씁니다.&#x27;],
+  kv:[[&#x27;원점&#x27;,&#x27;왼쪽 위&#x27;],[&#x27;색&#x27;,&#x27;(B, G, R)&#x27;],[&#x27;원본&#x27;,&#x27;frame.copy() 에 그린다&#x27;]],st:[&#x27;ok&#x27;,&#x27;복사본에 그린다&#x27;],
+  code:`vis = frame.&lt;span class=&quot;hl&quot;&gt;copy&lt;/span&gt;()\ncv2.rectangle(vis, (x1, y1), (x2, y2), RED, 2)\ncv2.rectangle(vis, (x1, y1 - 18), (x1 + 9 * len(label), y1), RED, &lt;span class=&quot;hl&quot;&gt;-1&lt;/span&gt;)\ncv2.putText(vis, label, (x1 + 2, y1 - 5), FONT, 0.5, (255, 255, 255), 1)`,
+  ex:&#x27;&lt;p&gt;원본 frame 에 직접 그리면 다음 단계 (Day 6 의 판단) 가 그림이 섞인 사진을 보게 됩니다. 그래서 복사본에 그립니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;③ 영상 저장&#x27;,vt:&#x27;(W, H) · release&#x27;,run:()=&gt;play(2,150,8),
+  q:[&#x27;VideoWriter 의 크기 인자는?&#x27;,[&#x27;(H, W) = (432, 768)&#x27;,&#x27;(W, H) = (768, 432)&#x27;,&#x27;frame.shape&#x27;],1,&#x27;OpenCV 함수의 크기는 (가로, 세로). 실제 프레임 크기와 다르면 에러 없이 빈 영상이 됩니다.&#x27;],
+  kv:[[&#x27;fourcc&#x27;,&#x27;mp4v&#x27;],[&#x27;fps&#x27;,&#x27;입력과 같게 (10)&#x27;],[&#x27;재생&#x27;,&#x27;show_video → H.264 변환&#x27;]],st:[&#x27;warn&#x27;,&#x27;크기가 다르면 조용히 실패&#x27;],
+  code:`writer = cv2.VideoWriter(str(out_path), cv2.VideoWriter_fourcc(*&quot;mp4v&quot;), fps, (&lt;span class=&quot;hl&quot;&gt;W, H&lt;/span&gt;))\n...\ncap.release(); writer.&lt;span class=&quot;hl&quot;&gt;release&lt;/span&gt;()`,
+  ex:&#x27;&lt;p&gt;run_video 는 Detector 를 인자로 받습니다. Day 4 에 TensorRT Detector 를 넣어도 이 함수는 그대로입니다.&lt;/p&gt;&#x27;},
+]);
+
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe></section>
+<section class="lesson" id="d1-7" data-title="D1-7 설정 · 시간 측정 → v0.1"><iframe title="D1-7 설정 · 시간 측정 → v0.1" loading="lazy" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;ko&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;UTF-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot;&gt;
+&lt;title&gt;설정 · 시간 측정 → v0.1 — YOLOv8 Edge Day 1&lt;/title&gt;
+&lt;style&gt;
+  :root{--bg:#0b1220;--panel:#111a2e;--line:#1f2b45;--text:#dbe4f0;--dim:#8a9bb8;--amber:#f5b942;--teal:#2dd4bf;--blue:#60a5fa;--green:#4ade80;--red:#f87171;--purple:#c084fc;--mono:&quot;Consolas&quot;,&quot;D2Coding&quot;,&quot;JetBrains Mono&quot;,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:&quot;Pretendard&quot;,&quot;Noto Sans KR&quot;,&quot;Segoe UI&quot;,sans-serif;font-size:15px;line-height:1.55}
+  .app{max-width:1100px;margin:0 auto;padding:22px 20px 40px}
+  @media(max-width:520px){.app{padding:16px 12px 30px}}
+  h1{color:var(--amber);font-size:24px;margin:0 0 6px}
+  .sub{color:var(--dim);margin:0 0 14px}
+  .sub code,.explain code,.note code{font-family:var(--mono);color:var(--blue)}
+  .pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .pill{border:1px solid;border-radius:999px;padding:4px 12px;font-size:13px;font-family:var(--mono);max-width:100%;overflow-wrap:anywhere}
+  .pill.teal{color:var(--teal);border-color:var(--teal)}.pill.amber{color:var(--amber);border-color:var(--amber)}.pill.blue{color:var(--blue);border-color:var(--blue)}.pill.red{color:var(--red);border-color:var(--red)}.pill.green{color:var(--green);border-color:var(--green)}.pill.purple{color:var(--purple);border-color:var(--purple)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px;min-width:0}
+  @media(max-width:520px){.panel{padding:12px 10px}}
+  .panel h2{font-size:14px;color:var(--dim);margin:0 0 10px;font-weight:600}
+  .presets{display:flex;flex-wrap:wrap;gap:8px}
+  button{background:#172239;border:1px solid #2a3a5c;color:var(--text);border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  button:hover{border-color:var(--amber)}button.active{background:#3a2e12;border-color:var(--amber);color:var(--amber)}
+  button.run{background:#123d33;border-color:var(--teal);color:var(--teal);font-weight:700}
+  button.sel{background:#123d33;border-color:var(--teal);color:var(--teal)}
+  button:disabled{opacity:.4;cursor:default}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  .grid{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .grid&gt;*{min-width:0}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.two{grid-template-columns:1fr}}
+  .two&gt;*{min-width:0}
+  canvas{width:100%;display:block;background:#0a0f1c;border:1px solid var(--line);border-radius:8px}
+  svg{max-width:100%}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+  .lab{font-size:13px;color:var(--dim)}
+  .sl{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;margin:8px 0}
+  .sl label{color:var(--amber);width:70px;flex:none}
+  .sl input{flex:1;min-width:60px;accent-color:var(--amber)}
+  .sl output{width:64px;text-align:right;flex:none}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-family:var(--mono);font-size:13.5px}
+  .kv span:nth-child(odd){color:var(--dim)}
+  .kv b{font-weight:600;overflow-wrap:anywhere}
+  .code{font-family:var(--mono);background:#0a0f1c;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px;white-space:pre-wrap;min-height:64px;overflow-wrap:anywhere}
+  .code .g{color:var(--green)}.code .e{color:var(--red)}.code .c{color:#5d7292}.code .a{color:var(--amber)}.code .b{color:var(--blue)}.code .t{color:var(--teal)}
+  .code .hl{background:#3a2e12;color:var(--amber);border-radius:3px;padding:0 2px}
+  .status{border-radius:8px;padding:10px 12px;font-size:14px;border:1px solid var(--line);min-height:44px;overflow-wrap:anywhere;white-space:pre-line}
+  .status.ok{border-color:var(--green);color:var(--green);background:#0d2216}.status.info{border-color:var(--teal);color:var(--teal);background:#0f2a27}.status.warn{border-color:var(--red);color:var(--red);background:#2a1212}
+  .explain p{margin:6px 0}.explain b.teal{color:var(--teal)}.explain b.amber{color:var(--amber)}.explain b.green{color:var(--green)}.explain b.red{color:var(--red)}.explain b.blue{color:var(--blue)}.explain b.purple{color:var(--purple)}
+  table.tt{border-collapse:collapse;font-family:var(--mono);font-size:13px;width:100%}
+  table.tt th,table.tt td{border:1px solid var(--line);padding:4px 6px;text-align:center}
+  table.tt th{color:var(--dim);font-weight:600;background:#0e1628}
+  table.tt tr.cur td{background:#2a2210}
+  .ok1{color:var(--green)}.bad1{color:var(--red)}.dim{color:var(--dim)}
+  .scroll{overflow-x:auto;max-width:100%}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  .note{font-size:12.5px;color:var(--dim);border-left:3px solid var(--amber);padding:4px 10px;margin-top:10px}
+  .chk{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--dim)}
+  .chk input{accent-color:var(--amber)}
+  .ctl button{font-family:var(--mono)}
+  input[type=number],input.num,select{background:#0a0f1c;border:1px solid #2a3a5c;color:var(--text);border-radius:6px;padding:4px 6px;font-family:var(--mono);font-size:13px;width:74px}
+  select{width:auto}
+  .seg{display:inline-flex;flex-wrap:wrap;gap:4px}
+  .seg button{padding:5px 10px}
+  .mono{font-family:var(--mono)}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .arr{color:var(--dim);font-family:var(--mono);flex:none}
+  .fb{border:1px solid #2a3a5c;border-radius:8px;padding:7px 10px;background:#0a0f1c;font-family:var(--mono);font-size:13px;transition:all .3s;min-width:0;overflow-wrap:anywhere}
+  .fb small{display:block;color:var(--dim);font-size:11.5px;font-family:inherit}
+  .fb.hot{border-color:var(--amber);background:#3a2e12;color:var(--amber);box-shadow:0 0 0 2px #f5b94233}
+  .fb.done{border-color:var(--teal);color:var(--teal)}
+  .fb.bad{border-color:var(--red);color:var(--red);background:#2a1212}
+  .fb.off{opacity:.35}
+  .cells{display:flex;flex-wrap:wrap;gap:4px}
+  .cell{min-width:38px;height:30px;padding:0 6px;border:1px solid #2a3a5c;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:13px;background:#0a0f1c;transition:all .25s}
+  .cell.hot{border-color:var(--amber);background:#3a2e12;color:var(--amber)}
+  .cell.w{border-color:#3b6aa8;color:var(--blue)}.cell.bb{border-color:#7a5a2a;color:var(--amber)}
+.goals ol{margin:4px 0 0 18px;padding:0;font-size:13.5px;line-height:1.75;color:var(--text)}
+.goals ol li b{color:var(--amber)}
+#quiz .q{margin:0 0 8px;font-size:14px;line-height:1.55}
+#quiz .opts{display:flex;flex-direction:column;gap:6px}
+#quiz .opts button{text-align:left;background:#0b1220;border:1px solid #334155;color:var(--text);border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer}
+#quiz .opts button:hover:not(:disabled){border-color:var(--teal)}
+#quiz .opts button.ok{border-color:#34d399;background:#0f2a22;color:#6ee7b7}
+#quiz .opts button.no{border-color:#f87171;background:#2a1215;color:#fca5a5}
+#quiz .why{margin:8px 0 0;font-size:13px;line-height:1.6;color:var(--text)}
+.tagrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:12px;color:var(--dim)}
+.kv .wait{grid-column:1/-1;color:var(--dim);font-size:12.5px}
+
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class=&quot;app&quot;&gt;
+&lt;div id=&quot;root&quot;&gt;&lt;/div&gt;
+
+&lt;/div&gt;
+&lt;script&gt;
+
+const $=s=&gt;document.querySelector(s), $$=s=&gt;[...document.querySelectorAll(s)];
+const RM=window.matchMedia&amp;&amp;window.matchMedia(&#x27;(prefers-reduced-motion: reduce)&#x27;).matches;
+const sleep=ms=&gt;new Promise(r=&gt;setTimeout(r,RM?Math.min(ms,80):ms));
+let busy=false, timer=null;
+function setStatus(c,m){const s=$(&#x27;#status&#x27;);s.className=&#x27;status &#x27;+c;s.innerHTML=m;}
+function setCode(h){$(&#x27;#code&#x27;).innerHTML=h;}
+function fitCanvas(c){const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;const w=Math.max(10,Math.round(r.width*d)),h=Math.max(10,Math.round(r.height*d));if(c.width!==w||c.height!==h){c.width=w;c.height=h;}const g=c.getContext(&#x27;2d&#x27;);g.setTransform(d,0,0,d,0,0);return [g,r.width,r.height];}
+function initPresets(P,stop){$(&#x27;#presets&#x27;).innerHTML=P.map(p=&gt;`&lt;button type=&quot;button&quot;&gt;${p.n}&lt;/button&gt;`).join(&#x27;&#x27;);
+  $$(&#x27;#presets button&#x27;).forEach((b,i)=&gt;b.onclick=async()=&gt;{if(busy)return;busy=true;if(stop)stop();$$(&#x27;#presets button&#x27;).forEach(x=&gt;x.classList.toggle(&#x27;active&#x27;,x===b));$(&#x27;#explain&#x27;).innerHTML=P[i].ex;try{await P[i].run();}finally{busy=false;}});}
+const esc=s=&gt;String(s).replace(/&amp;/g,&#x27;&amp;amp;&#x27;).replace(/&lt;/g,&#x27;&amp;lt;&#x27;).replace(/&gt;/g,&#x27;&amp;gt;&#x27;);
+const fmt=n=&gt;n.toLocaleString(&#x27;en-US&#x27;);
+function stopTimer(){if(timer){clearInterval(timer);timer=null;}}
+/* Day 2 · 3 공통 — 교시 흐름 (노트북 순서) + 먼저 예측 + 실측 공개 */
+const K={b:&#x27;#60a5fa&#x27;,a:&#x27;#f59e0b&#x27;,g:&#x27;#34d399&#x27;,r:&#x27;#f87171&#x27;,p:&#x27;#c084fc&#x27;,t:&#x27;#2dd4bf&#x27;,d:&#x27;#8a9bb8&#x27;,x:&#x27;#dbe4f0&#x27;,l:&#x27;#334155&#x27;,bg:&#x27;#111a2e&#x27;,z:&#x27;#1f2b45&#x27;};
+let R=false, CUR=null;
+function layout(o){document.getElementById(&#x27;root&#x27;).innerHTML=`
+&lt;h1&gt;${o.h1}&lt;/h1&gt;&lt;p class=&quot;sub&quot;&gt;${o.sub}&lt;/p&gt;
+&lt;div class=&quot;panel goals&quot;&gt;&lt;h2&gt;이 교시에서 배우는 것&lt;/h2&gt;&lt;ol&gt;${o.goals.map(g=&gt;`&lt;li&gt;${g}&lt;/li&gt;`).join(&#x27;&#x27;)}&lt;/ol&gt;&lt;/div&gt;
+&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;교시 흐름 — 노트북 순서대로 (누르면 재생)&lt;/h2&gt;&lt;div class=&quot;presets&quot; id=&quot;presets&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;div class=&quot;panel&quot;&gt;&lt;h2 id=&quot;vt&quot;&gt;그림&lt;/h2&gt;&lt;canvas id=&quot;cv&quot; style=&quot;height:${o.h||250}px&quot;&gt;&lt;/canvas&gt;&lt;/div&gt;
+&lt;div class=&quot;grid&quot;&gt;
+ &lt;div&gt;&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;🤔 먼저 예측 — 고르면 실측값이 나옵니다&lt;/h2&gt;&lt;div id=&quot;quiz&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;강사 실측 (노트북 실행 결과)&lt;/h2&gt;&lt;div class=&quot;kv&quot; id=&quot;kv&quot;&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div&gt;&lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;노트북 코드&lt;/h2&gt;&lt;div class=&quot;code&quot; id=&quot;code&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;div class=&quot;panel&quot;&gt;&lt;h2&gt;상태&lt;/h2&gt;&lt;div class=&quot;status info&quot; id=&quot;status&quot;&gt;단계를 누르세요.&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&quot;panel explain&quot; id=&quot;explain&quot;&gt;&lt;/div&gt;`;}
+function showKV(rows){$(&#x27;#kv&#x27;).innerHTML=rows.map(([k,v])=&gt;`&lt;span&gt;${k}&lt;/span&gt;&lt;b&gt;${v}&lt;/b&gt;`).join(&#x27;&#x27;);}
+function reveal(){if(!CUR||R)return;R=true;showKV(CUR.kv);setCode(CUR.code);$(&#x27;#explain&#x27;).innerHTML=CUR.ex;if(CUR.st)setStatus(CUR.st[0],CUR.st[1]);if(window.draw)draw();}
+function ask(q){const [qs,opts,ans,why]=q;
+  $(&#x27;#quiz&#x27;).innerHTML=`&lt;p class=&quot;q&quot;&gt;${qs}&lt;/p&gt;&lt;div class=&quot;opts&quot;&gt;${opts.map((o,i)=&gt;`&lt;button type=&quot;button&quot; data-i=&quot;${i}&quot;&gt;${o}&lt;/button&gt;`).join(&#x27;&#x27;)}&lt;/div&gt;&lt;p class=&quot;why&quot; hidden&gt;&lt;/p&gt;`;
+  $$(&#x27;#quiz .opts button&#x27;).forEach(b=&gt;b.onclick=()=&gt;{const i=+b.dataset.i;$$(&#x27;#quiz .opts button&#x27;).forEach((x,j)=&gt;{x.disabled=true;x.classList.toggle(&#x27;ok&#x27;,j===ans);x.classList.toggle(&#x27;no&#x27;,j===i&amp;&amp;i!==ans);});
+    const w=$(&#x27;#quiz .why&#x27;);w.hidden=false;w.innerHTML=(i===ans?&#x27;✅ 맞았습니다. &#x27;:&#x27;❌ 다시 생각해 봅시다. &#x27;)+why;reveal();});}
+function steps(P){$(&#x27;#presets&#x27;).innerHTML=P.map(p=&gt;`&lt;button type=&quot;button&quot;&gt;${p.n}&lt;/button&gt;`).join(&#x27;&#x27;);
+  $$(&#x27;#presets button&#x27;).forEach((b,i)=&gt;b.onclick=async()=&gt;{if(busy)return;busy=true;stopTimer();const p=P[i];CUR=p;R=false;
+    $$(&#x27;#presets button&#x27;).forEach(x=&gt;x.classList.toggle(&#x27;active&#x27;,x===b));$(&#x27;#vt&#x27;).textContent=p.vt||p.n;$(&#x27;#explain&#x27;).innerHTML=&#x27;&lt;p class=&quot;dim&quot;&gt;예측을 고르면 이 단계의 해설이 나타납니다.&lt;/p&gt;&#x27;;setCode(&#x27;&lt;span class=&quot;c&quot;&gt;# 예측을 고르면 이 단계의 노트북 코드가 나타납니다&lt;/span&gt;&#x27;);
+    $(&#x27;#kv&#x27;).innerHTML=&#x27;&lt;span class=&quot;wait&quot;&gt;왼쪽 위 예측을 먼저 고르세요 — 고르면 실측값이 나타납니다.&lt;/span&gt;&#x27;;setStatus(&#x27;info&#x27;,p.s0||&#x27;애니메이션을 보고 예측을 골라 보세요.&#x27;);ask(p.q);
+    try{await p.run();}finally{busy=false;}});
+  $(&#x27;#presets button&#x27;).click();}
+function cv(){const [g,W,H]=fitCanvas($(&#x27;#cv&#x27;));g.clearRect(0,0,W,H);g.textAlign=&#x27;left&#x27;;g.lineWidth=1;return [g,W,H];}
+function box(g,x,y,w,h,t,c,sub,on){g.fillStyle=on?c+&#x27;33&#x27;:K.bg;g.strokeStyle=c;g.lineWidth=on?2.5:1.2;g.beginPath();g.roundRect(x,y,w,h,7);g.fill();g.stroke();g.lineWidth=1;
+  g.fillStyle=K.x;g.font=&#x27;12px sans-serif&#x27;;g.textAlign=&#x27;center&#x27;;g.fillText(t,x+w/2,y+h/2+(sub?-3:4));if(sub){g.fillStyle=K.d;g.font=&#x27;10.5px sans-serif&#x27;;g.fillText(sub,x+w/2,y+h/2+12);}g.textAlign=&#x27;left&#x27;;}
+function arr(g,x1,y1,x2,y2,c){g.strokeStyle=c||K.d;g.fillStyle=c||K.d;g.lineWidth=1.5;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();const a=Math.atan2(y2-y1,x2-x1);g.beginPath();g.moveTo(x2,y2);g.lineTo(x2-8*Math.cos(a-.4),y2-8*Math.sin(a-.4));g.lineTo(x2-8*Math.cos(a+.4),y2-8*Math.sin(a+.4));g.fill();g.lineWidth=1;}
+function txt(g,s,x,y,c,f,al){g.fillStyle=c||K.x;g.font=f||&#x27;12px sans-serif&#x27;;g.textAlign=al||&#x27;left&#x27;;g.fillText(s,x,y);g.textAlign=&#x27;left&#x27;;}
+function hbar(g,x,y,w,h,frac,c,label,val){g.fillStyle=K.z;g.fillRect(x,y,w,h);g.fillStyle=c;g.fillRect(x,y,Math.max(0,w*Math.min(1,frac)),h);if(label)txt(g,label,x-6,y+h/2+4,K.x,&#x27;12px sans-serif&#x27;,&#x27;right&#x27;);if(val)txt(g,val,x+w*Math.min(1,frac)+6,y+h/2+4,K.x,&#x27;12px sans-serif&#x27;);}
+async function tween(n,ms,f){for(let k=1;k&lt;=n;k++){f(k/n);await sleep(ms);}}
+window.__d1={};
+
+layout({h1:&#x27;설정 · 시간 측정 → SafetyCam Edge v0.1&#x27;,sub:&#x27;7교시 노트북 순서: Step 1 config.yaml → Step 2 시간 재기 → 직접 구현 7-1 StageTimer → Step 3 v0.1 실행 · git 태그. 🎞 hallway_walk → worker_zone&#x27;,
+ goals:[&#x27;값은 &lt;b&gt;config.yaml&lt;/b&gt; — &lt;b&gt;yaml.safe_load&lt;/b&gt; → &lt;b&gt;Detector(**cfg[&quot;detector&quot;])&lt;/b&gt;&#x27;,&#x27;warm-up 후 &lt;b&gt;단계별&lt;/b&gt;로 재고 &lt;b&gt;평균 · p95&lt;/b&gt;&#x27;,&#x27;&lt;b&gt;FPS = 1000 ÷ ms&lt;/b&gt; — 15 FPS 예산 = 66.7 ms&#x27;]});
+let S=0,T=0;
+function draw(){const [g,W,H]=cv();const u=W/100;
+ if(S===0){txt(g,&#x27;config.yaml → 딕셔너리 → Detector&#x27;,2*u,22,K.d);
+  box(g,3*u,50,27*u,90,&#x27;config.yaml&#x27;,K.d,&#x27;conf: 0.35&#x27;,true);if(T&gt;0.33){arr(g,30*u,95,37*u,95);txt(g,&#x27;safe_load&#x27;,33.5*u,86,K.d,&#x27;10px sans-serif&#x27;,&#x27;center&#x27;);box(g,37*u,50,27*u,90,&#x27;dict&#x27;,K.a,&quot;{&#x27;conf&#x27;: 0.35, …}&quot;,true);}
+  if(T&gt;0.66){arr(g,64*u,95,71*u,95);txt(g,&#x27;**&#x27;,67.5*u,86,K.d,&#x27;11px sans-serif&#x27;,&#x27;center&#x27;);box(g,71*u,50,26*u,90,&#x27;Detector&#x27;,K.g,&#x27;conf=0.35&#x27;,true);}
+  txt(g,R?&#x27;0.35 → 0.4 로 바꿀 때 코드는 그대로, 설정 파일만&#x27;:&#x27;&#x27;,3*u,175,K.a,&#x27;12.5px sans-serif&#x27;);}
+ if(S===1){txt(g,&#x27;처리 시간 — 처음 몇 번은 느리다 (warm-up)&#x27;,2*u,22,K.d);
+  const v=[420,180,95,72,70,68,71,69,98,70,68,72,69,70,67,71,69,70,73,68];const n=Math.ceil(T*20);const sc=150/430;
+  for(let i=0;i&lt;n;i++){const x=6*u+i*4.4*u,h=v[i]*sc;g.fillStyle=i&lt;3?K.d:(v[i]&gt;90?K.r:K.b);g.fillRect(x,190-h,3.2*u,h);}
+  if(R){g.strokeStyle=K.g;g.setLineDash([4,4]);g.beginPath();g.moveTo(6*u+13.2*u,190-70*sc);g.lineTo(96*u,190-70*sc);g.stroke();g.setLineDash([]);txt(g,&#x27;평균 ≈ 72&#x27;,80*u,190-70*sc-6,K.g);txt(g,&#x27;warm-up 3번은 빼고&#x27;,6*u,40,K.d);}}
+ if(S===2){txt(g,&#x27;단계별 평균의 합 → FPS · 15 FPS 예산&#x27;,2*u,22,K.d);const P=[[&#x27;read&#x27;,2,K.b],[&#x27;detect&#x27;,58,K.p],[&#x27;draw&#x27;,1,K.a],[&#x27;write&#x27;,6,K.g]];
+  let x=4*u;const sc=80*u/90;P.forEach(([n,ms,c])=&gt;{const w=ms*sc*Math.min(1,T*1.3);g.fillStyle=c;g.fillRect(x,60,w,44);if(ms&gt;5)txt(g,n+&#x27; &#x27;+ms,x+w/2,86,&#x27;#0b1220&#x27;,&#x27;11px sans-serif&#x27;,&#x27;center&#x27;);x+=w;});
+  g.strokeStyle=K.r;g.setLineDash([5,4]);g.beginPath();g.moveTo(4*u+66.7*sc,48);g.lineTo(4*u+66.7*sc,118);g.stroke();g.setLineDash([]);txt(g,&#x27;66.7 ms&#x27;,4*u+66.7*sc+4,52,K.r,&#x27;11px sans-serif&#x27;);
+  txt(g,R?&#x27;합 67 ms → 1000 ÷ 67 ≈ 14.9 FPS (CPU) — 가장 느린 단계 detect&#x27;:&#x27;&#x27;,4*u,150,K.x,&#x27;13px sans-serif&#x27;);}
+ if(S===3){txt(g,&#x27;SafetyCam Edge v0.1&#x27;,2*u,22,K.d);const t=[&#x27;safetycam-edge/&#x27;,&#x27;├── README.md&#x27;,&#x27;├── config.yaml&#x27;,&#x27;├── safetycam/&#x27;,&#x27;│   ├── detector.py   (5교시)&#x27;,&#x27;│   ├── draw.py · app.py (6교시)&#x27;,&#x27;│   └── timer.py      (7교시)&#x27;,&#x27;└── outputs/  v01_stats.csv&#x27;];
+  t.forEach((s,i)=&gt;{if(i/8&gt;T)return;txt(g,s,4*u,44+i*20,K.x,&#x27;12.5px monospace&#x27;);});txt(g,R?&#x27;git tag v0.1  ✓&#x27;:&#x27;&#x27;,62*u,100,K.g,&#x27;bold 15px sans-serif&#x27;);}
+}
+async function play(s,ms,n){S=s;await tween(n||20,ms||70,t=&gt;{T=t;draw();});}
+
+steps([
+ {n:&#x27;① config.yaml&#x27;,vt:&#x27;값은 설정 파일로&#x27;,run:()=&gt;play(0,200,6),
+  q:[&#x27;Detector(**cfg[&quot;detector&quot;]) 의 ** 가 하는 일은?&#x27;,[&#x27;곱하기&#x27;,&#x27;딕셔너리를 이름=값 인자로 풀기&#x27;,&#x27;주석&#x27;],1,&#x27;**{&quot;conf&quot;: 0.35, &quot;classes&quot;: [0]} → conf=0.35, classes=[0] 으로 풀려 전달됩니다.&#x27;],
+  kv:[[&#x27;detector.conf&#x27;,&#x27;0.35&#x27;],[&#x27;detector.classes&#x27;,&#x27;[0]&#x27;],[&#x27;video.max_frames&#x27;,&#x27;150&#x27;]],st:[&#x27;ok&#x27;,&#x27;safe_load → **&#x27;],
+  code:`with open(PROJ / &quot;config.yaml&quot;) as f:\n    cfg = yaml.&lt;span class=&quot;hl&quot;&gt;safe_load&lt;/span&gt;(f)\ndet = Detector(&lt;span class=&quot;hl&quot;&gt;**&lt;/span&gt;cfg[&quot;detector&quot;], device=DEVICE)`,
+  ex:&#x27;&lt;p&gt;Day 2 에 v0.2 로 갈 때는 config.yaml 의 model_path 만 바꿉니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;② 시간 재기&#x27;,vt:&#x27;warm-up · 평균 · p95&#x27;,run:()=&gt;play(1,90,20),
+  q:[&#x27;처음 3번이 유난히 느린 이유는?&#x27;,[&#x27;모델이 학습 중이라서&#x27;,&#x27;모델을 메모리에 올리고 준비하는 시간이 섞여서&#x27;,&#x27;영상 앞부분이 복잡해서&#x27;],1,&#x27;첫 실행에는 메모리 할당 · GPU 준비가 섞입니다. 이것을 빼야 실제 운영 속도가 나옵니다. 가끔 튀는 값 (빨강) 은 p95 로 잡습니다.&#x27;],
+  kv:[[&#x27;warm-up&#x27;,&#x27;3번&#x27;],[&#x27;평균&#x27;,&#x27;보통 속도&#x27;],[&#x27;p95&#x27;,&#x27;100번 중 95번은 이 안&#x27;]],st:[&#x27;ok&#x27;,&#x27;warm-up 뒤 단계별로&#x27;],
+  code:`def summary(self):\n    for name, ms in self.records.items():\n        rows[name] = {&quot;mean_ms&quot;: float(np.mean(ms)),\n                      &quot;p95_ms&quot;: float(&lt;span class=&quot;hl&quot;&gt;np.percentile(ms, 95)&lt;/span&gt;)}`,
+  ex:&#x27;&lt;p&gt;직접 구현 7-1 의 summary() 입니다. 기록 (__call__) 은 주어져 있습니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;③ FPS 와 예산&#x27;,vt:&#x27;1000 ÷ ms&#x27;,run:()=&gt;play(2,70,16),
+  q:[&#x27;단계별 평균 합이 50 ms 이면 FPS 는?&#x27;,[&#x27;50&#x27;,&#x27;20&#x27;,&#x27;15&#x27;],1,&#x27;FPS = 1000 ÷ 50 = 20. 15 FPS 예산 (66.7 ms) 안이므로 통과입니다.&#x27;],
+  kv:[[&#x27;15 FPS 예산&#x27;,&#x27;66.7 ms&#x27;],[&#x27;CPU v0.1&#x27;,&#x27;≈ 14.9 FPS&#x27;],[&#x27;가장 느린 단계&#x27;,&#x27;detect&#x27;]],st:[&#x27;warn&#x27;,&#x27;CPU 로는 예산 경계 — Day 4 · 5 의 이유&#x27;],
+  code:`def fps(self):\n    return &lt;span class=&quot;hl&quot;&gt;1000.0 / sum&lt;/span&gt;(float(np.mean(ms)) for ms in self.records.values())`,
+  ex:&#x27;&lt;p&gt;detect 가 대부분을 차지합니다. Day 4 Jetson GPU, Day 5 TensorRT FP16 · INT8 로 이 막대를 줄입니다.&lt;/p&gt;&#x27;},
+ {n:&#x27;④ v0.1 완성&#x27;,vt:&#x27;저장소 · git tag&#x27;,run:()=&gt;play(3,120,10),
+  q:[&#x27;.gitignore 로 git 에서 빼는 것은?&#x27;,[&#x27;config.yaml&#x27;,&#x27;outputs/*.mp4 · *.pt&#x27;,&#x27;safetycam/detector.py&#x27;],1,&#x27;영상 · 모델은 크고 다시 만들 수 있습니다. 코드와 설정만 기록합니다.&#x27;],
+  kv:[[&#x27;커밋 파일&#x27;,&#x27;코드 · 설정 · 시간 표&#x27;],[&#x27;태그&#x27;,&#x27;v0.1&#x27;],[&#x27;다음&#x27;,&#x27;Day 2 — 안전모 학습 → v0.2&#x27;]],st:[&#x27;ok&#x27;,&#x27;v0.1 완성&#x27;],
+  code:`git init -b main\ngit add -A\ngit commit -m &quot;v0.1: ...&quot;\ngit &lt;span class=&quot;hl&quot;&gt;tag&lt;/span&gt; -f v0.1`,
+  ex:&#x27;&lt;p&gt;매일 끝에 태그를 붙이면 어제와 오늘 버전의 FPS · 정확도를 언제든 비교할 수 있습니다.&lt;/p&gt;&#x27;},
+]);
+
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe></section>
+</main>
+</div>
+<script>
+const ids = [...document.querySelectorAll('nav button')].map(b => b.dataset.id);
+function fit(fr) {
+  try {
+    const d = fr.contentDocument; if (!d || !d.body) return;
+    fr.style.height = Math.max(600, d.documentElement.scrollHeight) + 'px';
+  } catch (e) {}
+}
+function show(id, push) {
+  if (!ids.includes(id)) id = ids[0];
+  document.querySelectorAll('section.lesson').forEach(s => s.classList.toggle('active', s.id === id));
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.id === id ? 'true' : 'false'));
+  const sec = document.getElementById(id);
+  document.title = sec.dataset.title + ' — YOLOv8 Edge Day 1';
+  const fr = sec.querySelector('iframe');
+  fr.loading = 'eager'; fit(fr);
+  if (push) history.replaceState(null, '', '#' + id);
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll('section.lesson iframe').forEach(fr => {
+  fr.addEventListener('load', () => {
+    fit(fr);
+    try {
+      new ResizeObserver(() => fit(fr)).observe(fr.contentDocument.body);
+      fr.contentDocument.addEventListener('keydown', key);   // iframe 안에서도 ← → 동작
+    } catch (e) {}
+  });
+});
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.id, true));
+function key(e) {
+  if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  const cur = ids.indexOf(location.hash.slice(1) || ids[0]);
+  if (e.key === 'ArrowRight' && cur < ids.length - 1) show(ids[cur + 1], true);
+  if (e.key === 'ArrowLeft' && cur > 0) show(ids[cur - 1], true);
+}
+document.addEventListener('keydown', key);
+window.addEventListener('resize', () => document.querySelectorAll('section.lesson.active iframe').forEach(fit));
+window.addEventListener('hashchange', () => show(location.hash.slice(1), false));   // 주소창에서 #d1-N 을 바꿔도 이동
+show(location.hash.slice(1), false);
+</script>
+</body>
+</html>
