@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YOLO Edge Day 2 (커스텀 데이터 · 전이학습) 복습 워크시트</title>
+<style>
+  :root{--bg:#0b1220;--panel:#111a2e;--line:#1f2b45;--text:#dbe4f0;--dim:#8a9bb8;--amber:#f5b942;--teal:#2dd4bf;--blue:#60a5fa;--green:#4ade80;--red:#f87171;--purple:#c084fc;--mono:"Consolas","D2Coding","JetBrains Mono",monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Pretendard","Noto Sans KR","Segoe UI",sans-serif;font-size:15px;line-height:1.55}
+  .app{max-width:920px;margin:0 auto;padding:22px 20px 40px}
+  h1{color:var(--amber);font-size:24px;margin:0 0 6px}
+  .sub{color:var(--dim);margin:0 0 14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  .panel h2{font-size:14px;color:var(--dim);margin:0 0 10px;font-weight:600}
+  button{background:#172239;border:1px solid #2a3a5c;color:var(--text);border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  button:hover{border-color:var(--amber)}button.active{background:#3a2e12;border-color:var(--amber);color:var(--amber)}
+  button.primary{background:#123d33;border-color:var(--teal);color:var(--teal);font-weight:700;padding:9px 18px;font-size:14px}
+  button.submit{background:#3a2e12;border-color:var(--amber);color:var(--amber);font-weight:700;padding:9px 18px;font-size:14px}
+  button:disabled{opacity:.5;cursor:default}
+  button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  input[type=text]{background:#0a0f1c;color:var(--text);border:1px solid #2a3a5c;border-radius:6px;padding:6px 10px;font-family:var(--mono);font-size:14px}
+  select{background:#0a0f1c;color:var(--text);border:1px solid #2a3a5c;border-radius:6px;padding:4px 8px;font-family:inherit;font-size:14px}
+  .tabs{display:flex;flex-wrap:wrap;gap:6px}
+  .tabs button .s{font-family:var(--mono);font-size:11px;color:var(--dim);margin-left:6px}
+  .tabs button.graded .s{color:var(--green)}
+  .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .tag{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--dim);font-family:var(--mono)}
+  .head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+  .head .t{color:var(--amber);font-size:17px}
+  .head .a{font-size:13px;color:var(--teal);font-family:var(--mono)}
+  .q{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:#0e1628}
+  .q.unans{border-color:#5a3a1a}
+  .q.ok{border-color:#1f6b45}.q.bad{border-color:#7a2e2e}
+  .qh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .q .n{font-family:var(--mono);color:var(--dim);font-size:12px}
+  .ty{font-size:11.5px;border-radius:999px;padding:1px 9px;border:1px solid}
+  .q .p{margin:6px 0 10px;font-size:15px}
+  .q code,.fb code,.dg code{font-family:var(--mono);color:var(--blue);background:#0a0f1c;padding:1px 5px;border-radius:4px}
+  .q pre{font-family:var(--mono);background:#0a0f1c;border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin:6px 0 4px;font-size:14px;white-space:pre;overflow-x:auto;line-height:1.9}
+  .q pre input{font-size:13px;padding:2px 6px;width:auto;min-width:5ch}
+  .opts{display:grid;gap:6px}
+  .opt{text-align:left;padding:8px 12px;font-size:14px}
+  .opt .box{display:inline-block;width:18px;font-family:var(--mono);color:var(--dim)}
+  .opt.sel{border-color:var(--amber);background:#1f1a0c}
+  .opt.ok{border-color:var(--green);color:var(--green);background:#0d2216}
+  .opt.bad{border-color:var(--red);color:var(--red);background:#2a1212}
+  .opt.miss{border-color:var(--green);border-style:dashed}
+  .ox{display:flex;gap:10px}
+  .ox button{font-size:22px;width:78px;height:54px;font-weight:700}
+  .fill{line-height:2.3}
+  .mrow{display:grid;grid-template-columns:1fr 24px minmax(160px,1.2fr);gap:8px;align-items:center;margin-bottom:6px}
+  .mrow .l{background:#0a0f1c;border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:14px}
+  .mrow select{width:100%}
+  .mrow .arr{color:var(--dim);text-align:center}
+  .mrow.ok select{border-color:var(--green)}.mrow.bad select{border-color:var(--red)}
+  .ord{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+  .ord li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;background:#0a0f1c;border:1px solid #2a3a5c;border-radius:8px;padding:7px 10px;cursor:grab;font-size:14px}
+  .ord li.drag{opacity:.4}.ord li.over{border-color:var(--amber)}
+  .ord li .k{font-family:var(--mono);color:var(--dim)}
+  .ord li .mv button{padding:2px 8px;margin-left:4px}
+  .ord li.ok{border-color:var(--green)}.ord li.bad{border-color:var(--red)}
+  .hot{background:#0a0f1c;border:1px solid var(--line);border-radius:8px;padding:6px;overflow-x:auto}
+  .hot svg{display:block;max-width:100%;height:auto;margin:0 auto}
+  .hot .rg{cursor:pointer;fill:transparent;stroke:transparent;stroke-width:2.5}
+  .hot .rg:hover{stroke:#f5b94288}
+  .hot .rg.sel{stroke:var(--amber);fill:#f5b94222}
+  .hot .rg.ok{stroke:var(--green);fill:#4ade8026}
+  .hot .rg.bad{stroke:var(--red);fill:#f8717126}
+  .card{perspective:900px;max-width:560px}
+  .card .in{position:relative;min-height:130px;transition:transform .5s;transform-style:preserve-3d}
+  .card.flip .in{transform:rotateY(180deg)}
+  .card .f,.card .b{position:absolute;inset:0;backface-visibility:hidden;border-radius:10px;border:1px solid #2a3a5c;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px 18px;font-size:16px}
+  .card .f{background:#14203a;color:var(--amber)}
+  .card .b{background:#0f2a27;color:var(--teal);transform:rotateY(180deg)}
+  @media (prefers-reduced-motion:reduce){.card .in{transition:none}}
+  .selfrow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+  .selfrow .hint{margin-left:4px}
+  .fb{margin-top:10px;font-size:13px;color:var(--dim);border-left:3px solid var(--line);padding-left:10px}
+  .fb.ok{border-left-color:var(--green)}.fb.bad{border-left-color:var(--red)}
+  .fb b.v{display:block;margin-bottom:2px}
+  .fb.ok b.v{color:var(--green)}.fb.bad b.v{color:var(--red)}
+  .fb .anim{color:var(--teal);font-family:var(--mono);font-size:12px;display:block;margin-top:3px}
+  .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}
+  .code{font-family:var(--mono);font-size:20px;color:var(--amber);letter-spacing:1px}
+  .score{font-family:var(--mono);color:var(--green);font-size:16px}
+  .hint{color:var(--dim);font-size:13px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:0;max-width:860px;width:92vw;max-height:88vh}
+  dialog::backdrop{background:#000a}
+  .dg{padding:18px 20px}
+  .dg h3{color:var(--amber);margin:0 0 4px;font-size:20px}
+  .dg .meta{color:var(--dim);font-size:13px;margin-bottom:12px;font-family:var(--mono)}
+  .dg .sec{margin:14px 0 6px;color:var(--teal);font-weight:700;font-size:14px}
+  .dg table{width:100%;border-collapse:collapse;font-size:13px}
+  .dg th{text-align:left;color:var(--dim);font-weight:600;padding:5px 8px;border-bottom:1px solid var(--line);font-size:12px}
+  .dg td{padding:5px 8px;border-bottom:1px solid #16203a;vertical-align:top}
+  .dg .ok{color:var(--green)}.dg .bad{color:var(--red)}.dg .none{color:var(--dim)}
+  .dg .sum{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0;font-family:var(--mono)}
+  .dgbar{position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:10px 20px;display:flex;gap:8px;justify-content:flex-end;align-items:center}
+  .toast{color:var(--green);font-size:13px;margin-right:auto}
+  .body{overflow:auto;max-height:calc(88vh - 60px)}
+  @media(max-width:600px){.mrow{grid-template-columns:1fr;gap:4px}.mrow .arr{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>YOLO Edge Day 2 (커스텀 데이터 · 전이학습) 복습 워크시트</h1>
+  <p class="sub">Day 2 (1~7교시) 내용을 <b>24문항</b>으로 점검합니다 — 단일 · 다중 선택, O/X, 단답형, 선택형 빈칸, 짝 맞추기, 순서 배열, 핫스팟, 코드 완성 9가지 유형. 이름을 입력하고 모두 푼 뒤 <b style="color:var(--teal)">채점하기</b>를 누르면 정오 · 해설과 결과 코드가 나타납니다 (채점 후에는 답이 잠깁니다). 마지막으로 <b style="color:var(--amber)">제출 (오답 정리)</b>을 열어 <b>텍스트 복사</b> 또는 화면 캡처로 강사가 안내한 곳에 제출하세요.</p>
+
+  <div class="panel">
+    <div class="row"><label style="color:var(--dim);font-size:13px">이름 <input type="text" id="name" placeholder="홍길동"></label><span class="hint">이름은 결과 코드 계산에만 쓰이며 저장되지 않습니다.</span></div>
+  </div>
+  <div class="panel"><h2>문항 유형</h2><div class="tabs" id="tabs" style="display:none"></div><div class="legend" id="legend"></div></div>
+  <div class="panel" id="sheet"></div>
+  <div class="panel">
+    <div class="actions">
+      <button class="primary" id="gradeBtn">채점하기</button>
+      <span class="score" id="rscore"></span>
+      <span class="hint" id="rhint"></span>
+      <span class="code" id="rcode">—</span>
+    </div>
+    <div class="actions" style="margin-top:12px">
+      <button class="submit" id="submitBtn">제출 (오답 정리)</button>
+      <button id="resetBtn">다시 풀기</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <div class="body"><div class="dg" id="dgBody"></div></div>
+  <div class="dgbar"><span class="toast" id="toast"></span><button id="captureBtn" class="primary">📋 텍스트 복사 (제출용)</button><button id="closeBtn">닫기</button></div>
+</dialog>
+
+<script>
+const Q = [{"t": "Day 2 복습 워크시트", "anim": "1~7교시 전체 · 24문항", "qs": [{"type": "single", "p": "<span style=\"color:var(--dim)\">[1교시]</span> 안전모를 쓰지 않은 사람을 모델이 찾게 하려면 어떤 클래스를 정해야 하는가?", "o": ["no_helmet 이라는 이름만 붙인 사람 전체 상자", "안전모 없이 드러난 머리 (head)", "안전모를 쓴 사람만 그리고 나머지는 비운다", "person 하나로 충분"], "a": 1, "w": "모델은 눈에 보이는 것만 배웁니다. '안 썼다' 는 보이지 않으므로 드러난 맨머리를 head 로 그립니다. 사람 상자 위쪽에 helmet 이 있으면 착용, head 가 있으면 미착용.", "an": "1교시 Step 1"}, {"type": "ox", "p": "<span style=\"color:var(--dim)\">[1교시]</span> 작업자가 안전모를 손에 들고 있으면 그 안전모에 helmet 상자를 그린다.", "a": false, "w": "머리에 쓴 것만 helmet 입니다. 손에 들고 있으면 머리는 head 로 그립니다 — 제품이 판단하는 것은 '착용' 이기 때문입니다.", "an": "1교시 Step 2"}, {"type": "drop", "p": "<span style=\"color:var(--dim)\">[1교시]</span> 빈칸에 알맞은 것을 고르세요.", "p2": "라벨링 기준서: 가려진 사람은 몸이 {} 이상 보일 때만 그리고, 머리 상자가 {} 보다 작으면 helmet · head 를 그리지 않는다. 기준서는 여러 사람이 {} 정답을 만들게 해 준다.", "opts": [["0.5", "0.1", "0.9"], ["10 px", "100 px", "1 px"], ["같은", "더 많은", "빠른"]], "a": [0, 0, 0], "w": "애매한 경우를 미리 정해 두면 누가 붙여도 정답이 같아집니다. 헷갈리는 정답은 모델도 헷갈리게 합니다.", "an": "빈칸 1 · 직접 구현 1-1"}, {"type": "hot", "p": "<span style=\"color:var(--dim)\">[2교시]</span> 사진 <code>images/train/site_train_0050.jpg</code> 의 라벨 파일을 클릭하세요.", "w": "images → labels, .jpg → .txt, 나머지 (묶음 train · 파일 이름) 는 같아야 짝입니다.", "an": "2교시 Step 1", "viewBox": "0 0 700 250", "sw": 700, "svg": "<text x=\"20\" y=\"22\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"start\" font-family=\"Noto Sans KR,sans-serif\" font-weight=\"bold\" dominant-baseline=\"middle\">datasets/helmet3/ 안의 파일들</text><rect x=\"40\" y=\"44\" width=\"520\" height=\"32\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"56\" y=\"60\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"start\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">🖼 images/train/site_train_0050.jpg</text><rect x=\"40\" y=\"84\" width=\"520\" height=\"32\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"56\" y=\"100\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"start\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">📄 labels/val/site_train_0050.txt</text><rect x=\"40\" y=\"124\" width=\"520\" height=\"32\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"56\" y=\"140\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"start\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">📄 labels/train/site_train_0050.txt</text><rect x=\"40\" y=\"164\" width=\"520\" height=\"32\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"56\" y=\"180\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"start\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">🖼 labels/train/site_train_0050.jpg</text><rect x=\"40\" y=\"204\" width=\"520\" height=\"32\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"56\" y=\"220\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"start\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">📄 labels/train/site_train_0060.txt</text>", "regions": [{"id": "a", "label": "images/train/site_train_0050.jpg", "x": 40, "y": 44, "w": 520, "h": 32}, {"id": "b", "label": "labels/val/site_train_0050.txt", "x": 40, "y": 84, "w": 520, "h": 32}, {"id": "c", "label": "labels/train/site_train_0050.txt", "x": 40, "y": 124, "w": 520, "h": 32}, {"id": "d", "label": "labels/train/site_train_0050.jpg", "x": 40, "y": 164, "w": 520, "h": 32}, {"id": "e", "label": "labels/train/site_train_0060.txt", "x": 40, "y": 204, "w": 520, "h": 32}], "a": "c"}, {"type": "short", "p": "<span style=\"color:var(--dim)\">[2교시]</span> 사진이 2048 × 2048 이고 라벨이 <code>1 0.50 0.25 0.10 0.20</code> 이면 상자 왼쪽 x1 은 몇 픽셀인가? (숫자)", "a": ["922", "921.6", "921.6px", "922px"], "w": "x1 = (cx − w/2) × W = (0.50 − 0.05) × 2048 = 921.6 ≈ 922.", "an": "빈칸 2"}, {"type": "code", "p": "<span style=\"color:var(--dim)\">[2교시]</span> draw_labels — 파일에서 읽은 값을 계산할 수 있게 바꾸세요.", "code": "c, cx, cy, w, h = line.split()\nc = {{}}(c)\ncx, cy, w, h = float(cx), float(cy), float(w), float(h)\nx1, y1 = (cx - w / 2) * W, (cy - h / 2) * {{}}", "a": [["int"], ["H"]], "w": "파일에서 읽은 값은 문자열입니다. 번호는 int, 좌표는 float. y 쪽에는 세로 H 를 곱합니다.", "an": "직접 구현 2-1"}, {"type": "single", "p": "<span style=\"color:var(--dim)\">[2교시]</span> YOLO 라벨 txt 한 줄의 다섯 값 순서는?", "o": ["x1 y1 x2 y2 class", "class cx cy w h", "class x1 y1 w h", "cx cy w h score"], "a": 1, "w": "클래스 번호 · 중심 x · 중심 y · 너비 · 높이, 좌표는 모두 사진 크기로 나눈 0 ~ 1 값.", "an": "2교시 Step 2"}, {"type": "match", "p": "<span style=\"color:var(--dim)\">[3교시]</span> construction-ppe 클래스와 우리 클래스 번호를 짝지으세요.", "left": ["5 Person", "0 helmet", "6 no_helmet"], "right": ["0 person", "1 helmet", "2 head"], "a": [0, 1, 2], "w": "PPE_TO_OURS = {5: 0, 0: 1, 6: 2}. 이름이 같아도 번호가 다르므로 반드시 바꿉니다. 나머지 9개는 버립니다.", "an": "빈칸 3"}, {"type": "ox", "p": "<span style=\"color:var(--dim)\">[3교시]</span> 사진을 2048 → 640 으로 줄이면 라벨 txt 의 좌표도 640/2048 배로 바꿔야 한다.", "a": false, "w": "좌표가 사진 크기로 나눈 비율이라 그대로입니다. 사진만 줄이고 라벨은 리매핑만 해서 복사합니다.", "an": "3교시 Step 3"}, {"type": "short", "p": "<span style=\"color:var(--dim)\">[3교시]</span> remap_label_file 에서 남은 줄이 하나도 없을 때 새 라벨 파일은 어떻게 하는가? (두 글자 · 예: ○ 파일)", "a": ["빈파일", "빈 파일", "빈 txt", "빈txt", "빈"], "w": "빈 txt 를 꼭 만듭니다 — 사진만 있고 라벨이 비어 있으면 '배경 (아무것도 없음)' 으로 학습합니다.", "an": "직접 구현 3-1"}, {"type": "single", "p": "<span style=\"color:var(--dim)\">[4교시]</span> 공개 데이터로만 학습한 모델이 우리 CCTV 영상에서 점수가 낮은 가장 큰 이유는?", "o": ["촬영 조건이 달라서 (도메인 차이)", "CCTV 영상은 jpg 사진이 아니라 mp4 영상이라서", "모델이 너무 작아서", "conf 기준이 높아서"], "a": 0, "w": "공개 데이터는 정면 · 가까이, 우리 카메라는 위에서 · 멀리. 우리 카메라 프레임을 조금이라도 섞어서 줄입니다.", "an": "4교시 Step 1"}, {"type": "order", "p": "<span style=\"color:var(--dim)\">[4교시]</span> extract_frames 가 프레임 하나를 처리하는 순서로 배열하세요.", "items": ["every 의 배수가 아니면 건너뛴다", "흑백 · 작은 크기로 바꾼다", "직전에 고른 프레임과 평균 차이가 기준 미만이면 버린다", "저장하고 prev 를 이 프레임으로 바꾼다"], "w": "prev 는 '직전에 고른' 프레임입니다. 버린 프레임으로 바꾸면 천천히 변하는 장면이 계속 버려집니다.", "an": "직접 구현 4-1"}, {"type": "multi", "p": "<span style=\"color:var(--dim)\">[4교시]</span> 자동 라벨 초안 (pre-label) + 검수에 대해 옳은 것을 모두 고르세요.", "o": ["r.boxes.xywhn 은 YOLO 라벨 형식 그대로다", "모델이 놓친 사람은 검수 때 추가해야 한다", "초안은 기준서 (should_label) 로 거를 수 있다", "초안은 모델이 만든 것이라 정확하므로 사람이 검수하지 않고 그대로 학습에 쓴다"], "a": [0, 1, 2], "w": "초안은 시간을 줄여 줄 뿐, 틀린 것 · 놓친 것은 사람이 고쳐야 합니다. 실무에서는 Roboflow · CVAT 로 열어 고칩니다.", "an": "예제 4-A"}, {"type": "drop", "p": "<span style=\"color:var(--dim)\">[5교시]</span> 빈칸에 알맞은 것을 고르세요.", "p2": "학습 중 epoch 마다 성능을 확인하는 묶음은 {} 이고, 마지막에 한 번만 보는 묶음은 {} 이다. random.Random(0) 처럼 {} 를 정하면 다시 해도 같은 분할이 나온다.", "opts": [["val", "test", "train"], ["test", "val", "train"], ["seed", "batch", "epoch"]], "a": [0, 0, 0], "w": "train 배우기 · val 중간 확인 (best 고르기) · test 마지막. seed 로 재현 가능.", "an": "빈칸 5"}, {"type": "hot", "p": "<span style=\"color:var(--dim)\">[5교시]</span> 아래 리포트에서 <b>클래스 불균형</b> 때문에 7교시 · Day 3 에 정확도를 따로 확인해야 할 클래스를 클릭하세요.", "w": "head 가 person 의 약 1/3 — 미착용이 제품에서 가장 중요한데 데이터가 가장 적습니다.", "an": "직접 구현 5-1", "viewBox": "0 0 700 230", "sw": 700, "svg": "<text x=\"20\" y=\"22\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"start\" font-family=\"Noto Sans KR,sans-serif\" font-weight=\"bold\" dominant-baseline=\"middle\">helmet3 train — 클래스별 상자 수 (data_report)</text><text x=\"90\" y=\"74\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"end\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">person</text><rect x=\"100\" y=\"56\" width=\"470.88\" height=\"36\" rx=\"6\" fill=\"#1b2a44\" stroke=\"#60a5fa\" stroke-width=\"1\"/><text x=\"578.88\" y=\"74\" font-size=\"11\" fill=\"#8a9bb8\" text-anchor=\"start\" font-family=\"Noto Sans KR,sans-serif\" font-weight=\"normal\" dominant-baseline=\"middle\">1,962</text><text x=\"90\" y=\"130\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"end\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">helmet</text><rect x=\"100\" y=\"112\" width=\"307.68\" height=\"36\" rx=\"6\" fill=\"#1b2a44\" stroke=\"#34d399\" stroke-width=\"1\"/><text x=\"415.68\" y=\"130\" font-size=\"11\" fill=\"#8a9bb8\" text-anchor=\"start\" font-family=\"Noto Sans KR,sans-serif\" font-weight=\"normal\" dominant-baseline=\"middle\">1,282</text><text x=\"90\" y=\"186\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"end\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">head</text><rect x=\"100\" y=\"168\" width=\"152.16\" height=\"36\" rx=\"6\" fill=\"#1b2a44\" stroke=\"#f87171\" stroke-width=\"1\"/><text x=\"260.15999999999997\" y=\"186\" font-size=\"11\" fill=\"#8a9bb8\" text-anchor=\"start\" font-family=\"Noto Sans KR,sans-serif\" font-weight=\"normal\" dominant-baseline=\"middle\">634</text>", "regions": [{"id": "person", "label": "person — 1,962", "x": 10, "y": 56, "w": 660, "h": 36}, {"id": "helmet", "label": "helmet — 1,282", "x": 10, "y": 112, "w": 660, "h": 36}, {"id": "head", "label": "head — 634", "x": 10, "y": 168, "w": 660, "h": 36}], "a": "head"}, {"type": "code", "p": "<span style=\"color:var(--dim)\">[5교시]</span> data_report — 오류 라벨을 세는 조건을 완성하세요.", "code": "if c not in names or not {{}}(0 <= v <= 1 for v in (cx, cy, w, h)) or w == 0 or h == 0:\n    bad += 1\n    {{}}", "a": [["all"], ["continue"]], "w": "네 값이 모두 0 ~ 1 이어야 하고, 오류 줄은 세지 않고 다음 줄로 넘어갑니다.", "an": "직접 구현 5-1"}, {"type": "short", "p": "<span style=\"color:var(--dim)\">[5교시]</span> 현장 30장을 7 : 2 : 1 로 나누면 test 는 몇 장인가? (숫자)", "a": ["3", "3장"], "w": "int(30 × 0.7) = 21, int(30 × 0.2) = 6, 나머지 3장이 test.", "an": "빈칸 5"}, {"type": "single", "p": "<span style=\"color:var(--dim)\">[6교시]</span> yolo26n.pt 에서 출발해 3 클래스 데이터로 학습할 때 새로 만들어지는 부분은?", "o": ["Backbone 전체", "Neck 전체", "Head 의 클래스 출력 층", "모든 층을 무작위 숫자로 다시 초기화"], "a": 2, "w": "Backbone · Neck 의 사전학습 가중치는 그대로 가져와 조금만 조정하고, Head 의 클래스 출력만 80 → 3 으로 새로 만듭니다 (전이학습).", "an": "6교시 Step 1"}, {"type": "match", "p": "<span style=\"color:var(--dim)\">[6교시]</span> train 인자와 뜻을 짝지으세요.", "left": ["epochs", "batch", "patience"], "right": ["데이터 전체를 몇 바퀴 볼지", "한 번에 GPU 에 넣는 사진 수", "val 이 안 나아지면 일찍 멈출 epoch 수"], "a": [0, 1, 2], "w": "오늘 T4 설정: epochs 20 · imgsz 640 · batch 16 · patience 10.", "an": "빈칸 6"}, {"type": "ox", "p": "<span style=\"color:var(--dim)\">[6교시]</span> Colab 런타임이 끊긴 학습은 best.pt 로 resume=True 를 해서 이어 간다.", "a": false, "w": "이어하기는 마지막 epoch 의 last.pt 로 합니다. best.pt 는 제품에 쓸 모델입니다. 결과 폴더는 Drive 에 두어야 끊겨도 남습니다.", "an": "6교시 Step 3"}, {"type": "multi", "p": "<span style=\"color:var(--dim)\">[7교시]</span> 과적합 (overfitting) 의 신호를 모두 고르세요.", "o": ["train loss 는 계속 내려간다", "val loss 가 다시 올라간다", "val mAP 가 떨어지기 시작한다", "train · val loss 가 함께 꾸준히 내려간다"], "a": [0, 1, 2], "w": "학습 사진을 외우기 시작하면 val 성능이 나빠집니다. patience 가 이럴 때 학습을 일찍 멈춥니다.", "an": "7교시 Step 1"}, {"type": "order", "p": "<span style=\"color:var(--dim)\">[7교시]</span> 학습 결과로 v0.2 를 만드는 순서로 배열하세요.", "items": ["results.csv 에서 val mAP50-95 가 가장 높은 epoch 을 찾는다", "best 의 mAP50 이 기준 이상인지 확인한다", "best.pt 를 models/helmet_v0.2.pt 로 복사한다", "config.yaml 의 model_path 를 바꿔 실행한다"], "w": "pick_model 이 앞의 세 단계를, 예제 7-B 가 마지막 단계를 합니다. Detector · 루프 · 타이머는 그대로.", "an": "직접 구현 7-1 · 예제 7-B"}, {"type": "single", "p": "<span style=\"color:var(--dim)\">[7교시]</span> pandas 에서 val mAP50-95 가 가장 큰 줄 번호를 얻는 코드는?", "o": ["df[\"metrics/mAP50-95(B)\"].idxmax()", "df[\"metrics/mAP50-95(B)\"].max()", "df[\"epoch\"].idxmax()", "df.sort_values(\"metrics/mAP50-95(B)\").head(1)"], "a": 0, "w": "max() 는 값, idxmax() 는 그 값이 있는 줄 번호. 그 줄의 epoch 열에서 best epoch 을 읽습니다.", "an": "빈칸 7"}, {"type": "short", "p": "<span style=\"color:var(--dim)\">[7교시]</span> v0.1 → v0.2 에서 config.yaml 의 detector 아래 바꾸는 두 키 중, 모델 파일을 가리키는 키 이름은?", "a": ["model_path"], "w": "model_path 와 classes ([0] → [0, 1, 2]) 를 바꾸고, draw.py 에 클래스별 색을 넣으면 v0.2 입니다.", "an": "예제 7-B"}]}];
+const NQ = Q.reduce((t, s) => t + s.qs.length, 0);
+const TYPES = {
+  single:{n:'단일 선택',c:'#60a5fa'}, multi:{n:'다중 선택',c:'#c084fc'}, ox:{n:'O/X',c:'#f5b942'},
+  short:{n:'단답형',c:'#2dd4bf'}, drop:{n:'선택형 빈칸',c:'#93c5fd'}, match:{n:'짝 맞추기',c:'#f472b6'},
+  order:{n:'순서 배열',c:'#fb923c'}, hot:{n:'핫스팟',c:'#4ade80'}, code:{n:'코드 완성',c:'#a3e635'}
+};
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const strip = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
+const norm = s => String(s ?? '').toLowerCase().replace(/\s+/g, '').replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
+function rng(seed){ let h = 2166136261; for (const c of seed) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 100000) / 100000; }; }
+function shuffled(arr, seed){ const r = rng(seed), idx = arr.map((_, i) => i); for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; } if (idx.every((v, i) => v === i) && idx.length > 1) idx.push(idx.shift()); return idx; }
+
+// ── 상태 ──
+let tab = 0;
+const graded = Q.map(() => false);
+const ans = Q.map((s, i) => s.qs.map((q, k) => init(q, `${i}-${k}`)));
+function init(q, id){
+  switch (q.type) {
+    case 'single': case 'ox': case 'hot': return null;
+    case 'multi': return [];
+    case 'short': return '';
+    case 'drop': return q.opts.map(() => -1);
+    case 'match': return q.left.map(() => -1);
+    case 'order': return shuffled(q.items, 'o' + id);          // 현재 화면 순서(원래 인덱스)
+    case 'flash': return { flipped:false, self:null };
+    case 'code': return q.a.map(() => '');
+  }
+}
+function answered(q, a){
+  switch (q.type) {
+    case 'single': case 'ox': case 'hot': return a !== null;
+    case 'multi': return a.length > 0;
+    case 'short': return a.trim() !== '';
+    case 'drop': case 'match': return a.every(v => v >= 0);
+    case 'order': return true;
+    case 'flash': return a.self !== null;
+    case 'code': return a.every(v => v.trim() !== '');
+  }
+}
+function correct(q, a){
+  switch (q.type) {
+    case 'single': case 'hot': return a === q.a;
+    case 'ox': return a === q.a;
+    case 'multi': return a.length === q.a.length && q.a.every(x => a.includes(x));
+    case 'short': return q.a.some(x => norm(x) === norm(a));
+    case 'drop': return a.every((v, i) => v === q.a[i]);
+    case 'match': return a.every((v, i) => v === q.a[i]);
+    case 'order': return a.every((v, i) => v === i);
+    case 'flash': return a.self === true;
+    case 'code': return a.every((v, i) => q.a[i].some(x => norm(x) === norm(v)));
+  }
+}
+const scoreOf = i => ans[i].filter((a, k) => correct(Q[i].qs[k], a)).length;
+
+// ── 답 문자열 (오답 정리용) ──
+const L = '①②③④⑤⑥⑦⑧';
+function fmt(q, a, right){
+  switch (q.type) {
+    case 'single': return right ? `${L[q.a]} ${strip(q.o[q.a])}` : (a === null ? '미응답' : `${L[a]} ${strip(q.o[a])}`);
+    case 'multi': { const v = right ? q.a : a; return v.length ? [...v].sort().map(i => L[i]).join(' ') : '미응답'; }
+    case 'ox': { const v = right ? q.a : a; return v === null ? '미응답' : (v ? 'O' : 'X'); }
+    case 'short': return right ? q.a[0] : (a.trim() || '미응답');
+    case 'drop': return (right ? q.a : a).map((v, i) => v < 0 ? '?' : strip(q.opts[i][v])).join(' / ');
+    case 'match': return (right ? q.a : a).map((v, i) => `${strip(q.left[i])}→${v < 0 ? '?' : strip(q.right[v])}`).join(', ');
+    case 'order': return (right ? q.items.map((_, i) => i) : a).map(i => strip(q.items[i])).join(' → ');
+    case 'hot': { const v = right ? q.a : a; return v === null ? '미응답' : (q.regions.find(r => r.id === v) || {}).label; }
+    case 'flash': return right ? strip(q.back) : (a.self === null ? '미응답' : (a.self ? '알았다' : '몰랐다'));
+    case 'code': return (right ? q.a.map(x => x[0]) : a.map(v => v || '?')).join(' / ');
+  }
+}
+
+// ── 렌더 ──
+function renderTabs(){
+  $('#tabs').innerHTML = Q.map((s, i) => {
+    const n = ans[i].filter((a, k) => answered(s.qs[k], a)).length;
+    return `<button class="${i === tab ? 'active' : ''} ${graded[i] ? 'graded' : ''}" data-i="${i}">${s.t}<span class="s">${graded[i] ? scoreOf(i) + '/' + s.qs.length : n + '/' + s.qs.length}</span></button>`;
+  }).join('');
+  $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => { tab = +b.dataset.i; history.replaceState(null, '', '#t' + (tab + 1)); render(); window.scrollTo({ top: 0 }); });
+}
+function qHTML(q, k){
+  const a = ans[tab][k], g = graded[tab], id = `${tab}-${k}`, dis = g ? 'disabled' : '';
+  const ok = g && correct(q, a);
+  let body = '';
+  switch (q.type) {
+    case 'single':
+    case 'multi': {
+      const isM = q.type === 'multi';
+      body = (isM ? '<div class="hint" style="margin:-4px 0 8px">정답을 <b>모두</b> 고르세요.</div>' : '') + '<div class="opts">' + q.o.map((o, j) => {
+        const sel = isM ? a.includes(j) : a === j, isA = isM ? q.a.includes(j) : q.a === j;
+        let c = sel ? 'sel' : '';
+        if (g) c = isA && sel ? 'ok' : (sel ? 'bad' : (isA ? (isM ? 'miss' : 'ok') : ''));
+        const box = isM ? (sel ? '☑' : '☐') : L[j];
+        return `<button class="opt ${c}" data-k="${k}" data-j="${j}" ${dis}><span class="box">${box}</span> ${o}</button>`;
+      }).join('') + '</div>';
+      break;
+    }
+    case 'ox':
+      body = '<div class="ox">' + [true, false].map(v => {
+        let c = a === v ? 'active' : '';
+        if (g) c = (q.a === v ? 'opt ok' : (a === v ? 'opt bad' : ''));
+        return `<button class="oxb ${c}" data-k="${k}" data-v="${v}" ${dis} aria-label="${v ? '참' : '거짓'}">${v ? 'O' : 'X'}</button>`;
+      }).join('') + '</div>';
+      break;
+    case 'short':
+      body = `<input type="text" class="sa" data-k="${k}" value="${esc(a)}" placeholder="정답 입력" style="width:min(100%,320px)" ${dis}>`;
+      break;
+    case 'drop': {
+      let i = 0;
+      body = '<div class="fill">' + q.p2.replace(/\{\}/g, () => {
+        const n = i++;
+        const opts = q.opts[n].map((o, j) => `<option value="${j}" ${a[n] === j ? 'selected' : ''}>${esc(strip(o))}</option>`).join('');
+        const st = g ? `style="border-color:${a[n] === q.a[n] ? 'var(--green)' : 'var(--red)'}"` : '';
+        return `<select class="dd" data-k="${k}" data-n="${n}" ${dis} ${st}><option value="-1">선택</option>${opts}</select>`;
+      }) + '</div>';
+      break;
+    }
+    case 'match': {
+      const order = shuffled(q.right, 'm' + id);
+      body = q.left.map((l, i) => {
+        const opts = order.map(j => `<option value="${j}" ${a[i] === j ? 'selected' : ''}>${esc(strip(q.right[j]))}</option>`).join('');
+        const c = g ? (a[i] === q.a[i] ? 'ok' : 'bad') : '';
+        return `<div class="mrow ${c}"><span class="l">${l}</span><span class="arr">↔</span><select class="mm" data-k="${k}" data-i="${i}" ${dis}><option value="-1">짝 선택</option>${opts}</select></div>`;
+      }).join('');
+      break;
+    }
+    case 'order':
+      body = '<div class="hint" style="margin:-4px 0 8px">끌어다 놓거나 ▲▼ 버튼으로 순서를 바꾸세요.</div><ol class="ord" data-k="' + k + '">' + a.map((it, pos) => {
+        const c = g ? (it === pos ? 'ok' : 'bad') : '';
+        return `<li class="${c}" draggable="${!g}" data-pos="${pos}"><span class="k">${pos + 1}</span><span>${q.items[it]}</span><span class="mv"><button data-k="${k}" data-pos="${pos}" data-d="-1" ${dis || (pos === 0 ? 'disabled' : '')} aria-label="위로">▲</button><button data-k="${k}" data-pos="${pos}" data-d="1" ${dis || (pos === a.length - 1 ? 'disabled' : '')} aria-label="아래로">▼</button></span></li>`;
+      }).join('') + '</ol>';
+      break;
+    case 'hot': {
+      const regs = q.regions.map(r => {
+        let c = a === r.id ? 'sel' : '';
+        if (g) c = r.id === q.a ? 'ok' : (a === r.id ? 'bad' : '');
+        const shape = r.shape === 'circle' ? `<circle cx="${r.x}" cy="${r.y}" r="${r.r}"` : `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="6"`;
+        return `${shape} class="rg ${c}" data-k="${k}" data-r="${r.id}" tabindex="${g ? -1 : 0}" role="button" aria-label="${esc(r.label)}"><title>${esc(r.label)}</title>${r.shape === 'circle' ? '</circle>' : '</rect>'}`;
+      }).join('');
+      body = `<div class="hot"><svg viewBox="${q.viewBox}" width="${q.sw}" xmlns="http://www.w3.org/2000/svg">${q.svg}${regs}</svg></div>` +
+        `<div class="hint" style="margin-top:6px">선택: <b style="color:var(--amber)">${a === null ? '없음' : esc((q.regions.find(r => r.id === a) || {}).label)}</b></div>`;
+      break;
+    }
+    case 'flash':
+      body = `<div class="card ${a.flipped ? 'flip' : ''}" data-k="${k}"><div class="in"><div class="f">${q.front}</div><div class="b">${q.back}</div></div></div>` +
+        `<div class="selfrow"><button class="flipb" data-k="${k}" ${g ? 'disabled' : ''}>${a.flipped ? '앞면 보기' : '🔄 카드 뒤집기'}</button>` +
+        `<button class="selfb ${a.self === true ? 'active' : ''}" data-k="${k}" data-v="1" ${g || !a.flipped ? 'disabled' : ''}>✅ 알았다</button>` +
+        `<button class="selfb ${a.self === false ? 'active' : ''}" data-k="${k}" data-v="0" ${g || !a.flipped ? 'disabled' : ''}>❌ 몰랐다</button>` +
+        `<span class="hint">${a.flipped ? '정답과 비교해 스스로 채점하세요.' : '먼저 답을 떠올린 뒤 뒤집으세요.'}</span></div>`;
+      break;
+    case 'code': {
+      let i = 0;
+      body = '<pre>' + esc(q.code).replace(/\{\{\}\}/g, () => {
+        const n = i++;
+        const w = Math.max(5, (q.a[n][0] || '').length + 2);
+        const st = g ? `style="border-color:${q.a[n].some(x => norm(x) === norm(a[n])) ? 'var(--green)' : 'var(--red)'};width:${w}ch"` : `style="width:${w}ch"`;
+        return `<input type="text" class="ci" data-k="${k}" data-n="${n}" value="${esc(a[n])}" ${dis} ${st} aria-label="빈칸 ${n + 1}">`;
+      }) + '</pre>';
+      break;
+    }
+  }
+  const t = TYPES[q.type];
+  const prompt = q.type === 'drop' ? (q.p || '') : (q.type === 'flash' ? (q.p || '카드 앞면의 질문에 답을 떠올린 뒤 뒤집어 확인하세요.') : q.p);
+  let fb = '';
+  if (g) {
+    const right = q.type === 'flash' ? '' : `<div>정답: <b>${esc(fmt(q, a, true))}</b></div>`;
+    fb = `<div class="fb ${ok ? 'ok' : 'bad'}"><b class="v">${ok ? '정답' : '오답'}</b>${right}${q.w}<span class="anim">확인: ${q.an}</span></div>`;
+  }
+  const un = !g && !answered(q, a) && attempted[tab] ? 'unans' : '';
+  return `<div class="q ${g ? (ok ? 'ok' : 'bad') : un}"><div class="qh"><span class="n">문항 ${k + 1}</span><span class="ty" style="color:${t.c};border-color:${t.c}">${t.n}</span></div><div class="p">${prompt}</div>${body}${fb}</div>`;
+}
+const attempted = Q.map(() => false);
+function render(){
+  renderTabs();
+  const s = Q[tab];
+  $('#sheet').innerHTML = `<div class="head"><span class="t">${s.t}</span><span class="a">🎬 ${s.anim}</span></div>` + s.qs.map((q, k) => qHTML(q, k)).join('');
+  bind();
+  const nm = $('#name').value, g = graded[tab];
+  if (g) {
+    const sc = scoreOf(tab); $('#rscore').textContent = `${sc}/${s.qs.length}`;
+    if (nm.trim()) { $('#rcode').textContent = codeFor(nm, tab + 1, sc); $('#rhint').textContent = '결과 코드'; }
+    else { $('#rcode').textContent = '—'; $('#rhint').textContent = '이름을 입력하면 결과 코드가 나옵니다.'; }
+  } else {
+    $('#rcode').textContent = '—'; $('#rscore').textContent = '';
+    const n = ans[tab].filter((a, k) => answered(s.qs[k], a)).length;
+    $('#rhint').textContent = `${n}/${s.qs.length} 응답. 채점하기를 누르면 잠깁니다.`;
+  }
+  $('#gradeBtn').disabled = g;
+}
+function bind(){
+  const S = $('#sheet'), A = ans[tab];
+  S.querySelectorAll('.opt[data-j]').forEach(b => b.onclick = () => {
+    const k = +b.dataset.k, j = +b.dataset.j, q = Q[tab].qs[k];
+    if (q.type === 'multi') { const i = A[k].indexOf(j); i < 0 ? A[k].push(j) : A[k].splice(i, 1); }
+    else A[k] = A[k] === j ? null : j;
+    render();
+  });
+  S.querySelectorAll('.oxb').forEach(b => b.onclick = () => { const k = +b.dataset.k, v = b.dataset.v === 'true'; A[k] = A[k] === v ? null : v; render(); });
+  S.querySelectorAll('.sa').forEach(i => i.oninput = () => { A[+i.dataset.k] = i.value; renderTabs(); });
+  S.querySelectorAll('.ci').forEach(i => i.oninput = () => { A[+i.dataset.k][+i.dataset.n] = i.value; renderTabs(); });
+  S.querySelectorAll('.dd').forEach(s => s.onchange = () => { A[+s.dataset.k][+s.dataset.n] = +s.value; renderTabs(); });
+  S.querySelectorAll('.mm').forEach(s => s.onchange = () => { A[+s.dataset.k][+s.dataset.i] = +s.value; renderTabs(); });
+  S.querySelectorAll('.ord .mv button').forEach(b => b.onclick = () => {
+    const k = +b.dataset.k, p = +b.dataset.pos, d = +b.dataset.d, arr = A[k];
+    [arr[p], arr[p + d]] = [arr[p + d], arr[p]]; render();
+  });
+  S.querySelectorAll('.ord').forEach(ol => {
+    const k = +ol.dataset.k; let from = null;
+    ol.querySelectorAll('li').forEach(li => {
+      li.addEventListener('dragstart', e => { from = +li.dataset.pos; li.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(from)); });
+      li.addEventListener('dragend', () => li.classList.remove('drag'));
+      li.addEventListener('dragover', e => { if (from !== null) { e.preventDefault(); li.classList.add('over'); } });
+      li.addEventListener('dragleave', () => li.classList.remove('over'));
+      li.addEventListener('drop', e => { e.preventDefault(); const to = +li.dataset.pos; if (from === null || from === to) return; const arr = A[k]; const [x] = arr.splice(from, 1); arr.splice(to, 0, x); from = null; render(); });
+    });
+  });
+  S.querySelectorAll('.rg').forEach(r => {
+    const pick = () => { if (graded[tab]) return; const k = +r.dataset.k; A[k] = A[k] === r.dataset.r ? null : r.dataset.r; render(); };
+    r.addEventListener('click', pick);
+    r.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+  });
+  S.querySelectorAll('.flipb').forEach(b => b.onclick = () => { const k = +b.dataset.k; A[k].flipped = !A[k].flipped; render(); });
+  S.querySelectorAll('.card').forEach(c => c.onclick = () => { if (graded[tab]) return; const k = +c.dataset.k; A[k].flipped = !A[k].flipped; render(); });
+  S.querySelectorAll('.selfb').forEach(b => b.onclick = () => { const k = +b.dataset.k; A[k].self = b.dataset.v === '1'; render(); });
+}
+
+// ── 채점 · 결과 코드 ──
+function hash(s){ let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h.toString(16).padStart(8, '0').slice(-4); }
+function codeFor(name, t, score){ return `${t}${'ABCDEFGHIJK'[Math.round(10 - score * 10 / Q[t - 1].qs.length)] || 'K'}-${hash(`${name.trim()}|${t}|${score}|yeday2quiz`)}`; }
+$('#gradeBtn').onclick = () => {
+  const s = Q[tab], n = ans[tab].filter((a, k) => answered(s.qs[k], a)).length;
+  attempted[tab] = true;
+  if (n < s.qs.length && !confirm(`아직 ${s.qs.length - n}문항에 답하지 않았습니다. 그래도 채점할까요? (미응답은 오답 처리)`)) { render(); return; }
+  graded[tab] = true; render();
+};
+$('#resetBtn').onclick = () => {
+  if (!confirm(`답을 모두 지우고 다시 풀까요?`)) return;
+  graded[tab] = false; attempted[tab] = false;
+  ans[tab] = Q[tab].qs.map((q, k) => init(q, `${tab}-${k}`)); render();
+};
+$('#name').oninput = render;
+
+// ── 제출 · 오답 정리 ──
+let lastHtml = '', lastText = '';
+function buildReport(){
+  const nm = $('#name').value.trim() || '(이름 없음)', ds = new Date().toLocaleString('ko-KR');
+  let h = `<h3>YOLO Edge Day 2 (커스텀 데이터 · 전이학습) 복습 워크시트 — 오답 정리</h3><div class="meta">${esc(nm)} · ${ds}</div>`;
+  let t = `YOLO Edge Day 2 (커스텀 데이터 · 전이학습) 복습 워크시트 — 오답 정리\n이름: ${nm}\n일시: ${ds}\n\n`;
+  let tot = 0, cnt = 0;
+  const byType = {};
+  Q.forEach((s, i) => {
+    if (!graded[i]) return;
+    const sc = scoreOf(i); tot += sc; cnt++;
+    s.qs.forEach((q, k) => { const b = byType[q.type] ||= [0, 0]; b[1]++; if (correct(q, ans[i][k])) b[0]++; });
+    const code = $('#name').value.trim() ? codeFor($('#name').value, i + 1, sc) : '—';
+    const wrong = s.qs.map((q, k) => ({ q, k, a: ans[i][k] })).filter(x => !correct(x.q, x.a));
+    h += `<div class="sec">${esc(s.t)} — ${sc}/${s.qs.length} · 결과 코드 ${code}</div>`;
+    t += `[${s.t}] ${sc}/${s.qs.length} · 결과 코드 ${code}\n`;
+    if (!wrong.length) { h += `<div class="ok">전부 정답 🎉</div>`; t += '  전부 정답\n\n'; return; }
+    h += '<table><tr><th>#</th><th>유형</th><th>문항</th><th>내 답</th><th>정답</th><th>다시 볼 곳</th></tr>';
+    wrong.forEach(({ q, k, a }) => {
+      const qt = strip(q.type === 'flash' ? q.front : (q.p || q.p2 || '')).replace(/\s+/g, ' ').slice(0, 70);
+      const my = fmt(q, a, false), co = fmt(q, a, true);
+      h += `<tr><td>${k + 1}</td><td>${TYPES[q.type].n}</td><td>${esc(qt)}</td><td class="bad">${esc(my)}</td><td class="ok">${esc(co)}</td><td>${esc(strip(q.an))}</td></tr>`;
+      t += `  ${k + 1}. [${TYPES[q.type].n}] ${qt}\n     내 답: ${my}\n     정답: ${co}\n     다시 볼 곳: ${strip(q.an)}\n`;
+    });
+    h += '</table>'; t += '\n';
+  });
+  const notGraded = Q.map((s, i) => graded[i] ? null : i + 1).filter(x => x);
+  const typeLine = Object.entries(byType).map(([k, [c, n]]) => `${TYPES[k].n} ${c}/${n}`).join(' · ');
+  const sum = `<div class="sum"><span>총점 ${tot}/${NQ} · ${Math.round(tot / NQ * 100)}점</span>${notGraded.length ? `<span class="none">미채점: ${notGraded.join(', ')}</span>` : ''}</div>` + (typeLine ? `<div class="meta">유형별 정답: ${typeLine}</div>` : '');
+  h = h.replace('</div>', '</div>' + sum);
+  t = t.replace('\n\n', `\n총점 ${tot}/${NQ} · ${Math.round(tot / NQ * 100)}점${notGraded.length ? ' · 미채점 ' + notGraded.join(', ') + '교시' : ''}\n유형별 정답: ${typeLine}\n\n`);
+  lastHtml = h; lastText = t;
+  return h;
+}
+$('#submitBtn').onclick = () => {
+  if (!graded.some(x => x)) { alert('먼저 채점하기를 누르세요.'); return; }
+  $('#dgBody').innerHTML = buildReport(); $('#toast').textContent = ''; $('#dlg').showModal();
+};
+$('#closeBtn').onclick = () => $('#dlg').close();
+$('#captureBtn').onclick = async () => {
+  const htmlDoc = `<meta charset="utf-8">` + lastHtml.replace(/ class="[^"]*"/g, '').replace(/<table>/g, '<table border="1" style="border-collapse:collapse">');
+  try {
+    if (navigator.clipboard && window.ClipboardItem) {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([htmlDoc], { type: 'text/html' }), 'text/plain': new Blob([lastText], { type: 'text/plain' }) })]);
+      $('#toast').textContent = '복사했습니다 — 안내받은 제출처에 붙여 넣으세요.'; return;
+    }
+  } catch (e) {}
+  const ta = document.createElement('textarea'); ta.value = lastText; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  $('#dlg').appendChild(ta); ta.focus(); ta.select();
+  const ok = document.execCommand('copy'); ta.remove();
+  $('#toast').textContent = ok ? '텍스트로 복사했습니다.' : '복사하지 못했습니다 — 직접 선택해 복사하세요.';
+};
+
+$('#legend').innerHTML = Object.values(TYPES).map(t => `<span class="tag" style="color:${t.c};border-color:${t.c}55">${t.n}</span>`).join('');
+// worksheet.html#t3 → 3교시 탭으로 바로 열기 (노트북 교시별 링크)
+function fromHash(){ const m = location.hash.match(/^#t([1-8])$/); if (m) { tab = +m[1] - 1; } }
+fromHash();
+window.addEventListener('hashchange', () => { fromHash(); render(); window.scrollTo({ top: 0 }); });
+render();
+</script>
+</body>
+</html>
