@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YOLO Edge Day 3 (평가 · 튜닝 · Export) 복습 워크시트</title>
+<style>
+  :root{--bg:#0b1220;--panel:#111a2e;--line:#1f2b45;--text:#dbe4f0;--dim:#8a9bb8;--amber:#f5b942;--teal:#2dd4bf;--blue:#60a5fa;--green:#4ade80;--red:#f87171;--purple:#c084fc;--mono:"Consolas","D2Coding","JetBrains Mono",monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Pretendard","Noto Sans KR","Segoe UI",sans-serif;font-size:15px;line-height:1.55}
+  .app{max-width:920px;margin:0 auto;padding:22px 20px 40px}
+  h1{color:var(--amber);font-size:24px;margin:0 0 6px}
+  .sub{color:var(--dim);margin:0 0 14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  .panel h2{font-size:14px;color:var(--dim);margin:0 0 10px;font-weight:600}
+  button{background:#172239;border:1px solid #2a3a5c;color:var(--text);border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  button:hover{border-color:var(--amber)}button.active{background:#3a2e12;border-color:var(--amber);color:var(--amber)}
+  button.primary{background:#123d33;border-color:var(--teal);color:var(--teal);font-weight:700;padding:9px 18px;font-size:14px}
+  button.submit{background:#3a2e12;border-color:var(--amber);color:var(--amber);font-weight:700;padding:9px 18px;font-size:14px}
+  button:disabled{opacity:.5;cursor:default}
+  button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  input[type=text]{background:#0a0f1c;color:var(--text);border:1px solid #2a3a5c;border-radius:6px;padding:6px 10px;font-family:var(--mono);font-size:14px}
+  select{background:#0a0f1c;color:var(--text);border:1px solid #2a3a5c;border-radius:6px;padding:4px 8px;font-family:inherit;font-size:14px}
+  .tabs{display:flex;flex-wrap:wrap;gap:6px}
+  .tabs button .s{font-family:var(--mono);font-size:11px;color:var(--dim);margin-left:6px}
+  .tabs button.graded .s{color:var(--green)}
+  .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .tag{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--dim);font-family:var(--mono)}
+  .head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+  .head .t{color:var(--amber);font-size:17px}
+  .head .a{font-size:13px;color:var(--teal);font-family:var(--mono)}
+  .q{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:#0e1628}
+  .q.unans{border-color:#5a3a1a}
+  .q.ok{border-color:#1f6b45}.q.bad{border-color:#7a2e2e}
+  .qh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .q .n{font-family:var(--mono);color:var(--dim);font-size:12px}
+  .ty{font-size:11.5px;border-radius:999px;padding:1px 9px;border:1px solid}
+  .q .p{margin:6px 0 10px;font-size:15px}
+  .q code,.fb code,.dg code{font-family:var(--mono);color:var(--blue);background:#0a0f1c;padding:1px 5px;border-radius:4px}
+  .q pre{font-family:var(--mono);background:#0a0f1c;border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin:6px 0 4px;font-size:14px;white-space:pre;overflow-x:auto;line-height:1.9}
+  .q pre input{font-size:13px;padding:2px 6px;width:auto;min-width:5ch}
+  .opts{display:grid;gap:6px}
+  .opt{text-align:left;padding:8px 12px;font-size:14px}
+  .opt .box{display:inline-block;width:18px;font-family:var(--mono);color:var(--dim)}
+  .opt.sel{border-color:var(--amber);background:#1f1a0c}
+  .opt.ok{border-color:var(--green);color:var(--green);background:#0d2216}
+  .opt.bad{border-color:var(--red);color:var(--red);background:#2a1212}
+  .opt.miss{border-color:var(--green);border-style:dashed}
+  .ox{display:flex;gap:10px}
+  .ox button{font-size:22px;width:78px;height:54px;font-weight:700}
+  .fill{line-height:2.3}
+  .mrow{display:grid;grid-template-columns:1fr 24px minmax(160px,1.2fr);gap:8px;align-items:center;margin-bottom:6px}
+  .mrow .l{background:#0a0f1c;border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:14px}
+  .mrow select{width:100%}
+  .mrow .arr{color:var(--dim);text-align:center}
+  .mrow.ok select{border-color:var(--green)}.mrow.bad select{border-color:var(--red)}
+  .ord{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+  .ord li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;background:#0a0f1c;border:1px solid #2a3a5c;border-radius:8px;padding:7px 10px;cursor:grab;font-size:14px}
+  .ord li.drag{opacity:.4}.ord li.over{border-color:var(--amber)}
+  .ord li .k{font-family:var(--mono);color:var(--dim)}
+  .ord li .mv button{padding:2px 8px;margin-left:4px}
+  .ord li.ok{border-color:var(--green)}.ord li.bad{border-color:var(--red)}
+  .hot{background:#0a0f1c;border:1px solid var(--line);border-radius:8px;padding:6px;overflow-x:auto}
+  .hot svg{display:block;max-width:100%;height:auto;margin:0 auto}
+  .hot .rg{cursor:pointer;fill:transparent;stroke:transparent;stroke-width:2.5}
+  .hot .rg:hover{stroke:#f5b94288}
+  .hot .rg.sel{stroke:var(--amber);fill:#f5b94222}
+  .hot .rg.ok{stroke:var(--green);fill:#4ade8026}
+  .hot .rg.bad{stroke:var(--red);fill:#f8717126}
+  .card{perspective:900px;max-width:560px}
+  .card .in{position:relative;min-height:130px;transition:transform .5s;transform-style:preserve-3d}
+  .card.flip .in{transform:rotateY(180deg)}
+  .card .f,.card .b{position:absolute;inset:0;backface-visibility:hidden;border-radius:10px;border:1px solid #2a3a5c;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px 18px;font-size:16px}
+  .card .f{background:#14203a;color:var(--amber)}
+  .card .b{background:#0f2a27;color:var(--teal);transform:rotateY(180deg)}
+  @media (prefers-reduced-motion:reduce){.card .in{transition:none}}
+  .selfrow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+  .selfrow .hint{margin-left:4px}
+  .fb{margin-top:10px;font-size:13px;color:var(--dim);border-left:3px solid var(--line);padding-left:10px}
+  .fb.ok{border-left-color:var(--green)}.fb.bad{border-left-color:var(--red)}
+  .fb b.v{display:block;margin-bottom:2px}
+  .fb.ok b.v{color:var(--green)}.fb.bad b.v{color:var(--red)}
+  .fb .anim{color:var(--teal);font-family:var(--mono);font-size:12px;display:block;margin-top:3px}
+  .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}
+  .code{font-family:var(--mono);font-size:20px;color:var(--amber);letter-spacing:1px}
+  .score{font-family:var(--mono);color:var(--green);font-size:16px}
+  .hint{color:var(--dim);font-size:13px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:0;max-width:860px;width:92vw;max-height:88vh}
+  dialog::backdrop{background:#000a}
+  .dg{padding:18px 20px}
+  .dg h3{color:var(--amber);margin:0 0 4px;font-size:20px}
+  .dg .meta{color:var(--dim);font-size:13px;margin-bottom:12px;font-family:var(--mono)}
+  .dg .sec{margin:14px 0 6px;color:var(--teal);font-weight:700;font-size:14px}
+  .dg table{width:100%;border-collapse:collapse;font-size:13px}
+  .dg th{text-align:left;color:var(--dim);font-weight:600;padding:5px 8px;border-bottom:1px solid var(--line);font-size:12px}
+  .dg td{padding:5px 8px;border-bottom:1px solid #16203a;vertical-align:top}
+  .dg .ok{color:var(--green)}.dg .bad{color:var(--red)}.dg .none{color:var(--dim)}
+  .dg .sum{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0;font-family:var(--mono)}
+  .dgbar{position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:10px 20px;display:flex;gap:8px;justify-content:flex-end;align-items:center}
+  .toast{color:var(--green);font-size:13px;margin-right:auto}
+  .body{overflow:auto;max-height:calc(88vh - 60px)}
+  @media(max-width:600px){.mrow{grid-template-columns:1fr;gap:4px}.mrow .arr{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>YOLO Edge Day 3 (평가 · 튜닝 · Export) 복습 워크시트</h1>
+  <p class="sub">Day 3 (1~7교시) 내용을 <b>24문항</b>으로 점검합니다 — 단일 · 다중 선택, O/X, 단답형, 선택형 빈칸, 짝 맞추기, 순서 배열, 핫스팟, 코드 완성 9가지 유형. 이름을 입력하고 모두 푼 뒤 <b style="color:var(--teal)">채점하기</b>를 누르면 정오 · 해설과 결과 코드가 나타납니다 (채점 후에는 답이 잠깁니다). 마지막으로 <b style="color:var(--amber)">제출 (오답 정리)</b>을 열어 <b>텍스트 복사</b> 또는 화면 캡처로 강사가 안내한 곳에 제출하세요.</p>
+
+  <div class="panel">
+    <div class="row"><label style="color:var(--dim);font-size:13px">이름 <input type="text" id="name" placeholder="홍길동"></label><span class="hint">이름은 결과 코드 계산에만 쓰이며 저장되지 않습니다.</span></div>
+  </div>
+  <div class="panel"><h2>문항 유형</h2><div class="tabs" id="tabs" style="display:none"></div><div class="legend" id="legend"></div></div>
+  <div class="panel" id="sheet"></div>
+  <div class="panel">
+    <div class="actions">
+      <button class="primary" id="gradeBtn">채점하기</button>
+      <span class="score" id="rscore"></span>
+      <span class="hint" id="rhint"></span>
+      <span class="code" id="rcode">—</span>
+    </div>
+    <div class="actions" style="margin-top:12px">
+      <button class="submit" id="submitBtn">제출 (오답 정리)</button>
+      <button id="resetBtn">다시 풀기</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <div class="body"><div class="dg" id="dgBody"></div></div>
+  <div class="dgbar"><span class="toast" id="toast"></span><button id="captureBtn" class="primary">📋 텍스트 복사 (제출용)</button><button id="closeBtn">닫기</button></div>
+</dialog>
+
+<script>
+const Q = [{"t": "Day 3 복습 워크시트", "anim": "1~7교시 전체 · 24문항", "qs": [{"type": "single", "p": "<span style=\"color:var(--dim)\">[1교시]</span> conf 기준을 0.35 → 0.1 로 내리면 일반적으로 어떻게 되나?", "o": ["Recall ↑ · Precision ↓", "Recall 과 Precision 이 모두 오른다", "모델 추론 시간이 크게 줄어든다", "mAP50 이 정확히 0.25 만큼 오른다"], "a": 0, "w": "기준을 내리면 점수가 낮은 상자까지 인정해 더 많이 찾고 (Recall ↑) 헛것도 늘어납니다 (Precision ↓). 이 점들을 이은 것이 PR 곡선입니다.", "an": "1교시 Step 1"}, {"type": "drop", "p": "<span style=\"color:var(--dim)\">[1교시]</span> 빈칸에 알맞은 것을 고르세요.", "p2": "PR 곡선 아래 넓이를 {} 라 한다. mAP50-95 는 IoU 0.5 ~ 0.95 의 {} 단계 기준에서 AP 를 구해 평균한 것이라 상자를 {} 그렸는지에 민감하다.", "opts": [["AP", "IoU", "FPS"], ["10", "5", "95"], ["정확히", "빨리", "여러 번"]], "a": [0, 0, 0], "w": "v0.2 는 mAP50 0.800 · mAP50-95 0.599 — 엄격한 IoU 칸에서는 작은 머리 상자가 몇 px 만 어긋나도 틀립니다.", "an": "1교시 Step 2"}, {"type": "hot", "p": "<span style=\"color:var(--dim)\">[1교시]</span> 아래 혼동 행렬에서 <b>미착용 작업자 (head) 를 아예 놓친 수</b> 가 적힌 칸을 클릭하세요.", "w": "background 행 = 정답은 있는데 아무것도 예측하지 않음 (FN). head 열의 background 칸 — 미착용에 경고가 울리지 않는 경우입니다.", "an": "1교시 Step 3", "viewBox": "0 0 640 270", "sw": 640, "svg": "<text x=\"20\" y=\"18\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"start\" font-family=\"Noto Sans KR,sans-serif\" font-weight=\"bold\" dominant-baseline=\"middle\">v0.2 혼동 행렬 — 세로: 예측 · 가로: 정답 (개수)</text><text x=\"390\" y=\"44\" font-size=\"11\" fill=\"#8a9bb8\" text-anchor=\"middle\" font-family=\"Noto Sans KR,sans-serif\" font-weight=\"normal\" dominant-baseline=\"middle\">정답 (True) →</text><text x=\"250\" y=\"66\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"middle\" font-family=\"Noto Sans KR,sans-serif\" font-weight=\"bold\" dominant-baseline=\"middle\">person</text><text x=\"390\" y=\"66\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"middle\" font-family=\"Noto Sans KR,sans-serif\" font-weight=\"bold\" dominant-baseline=\"middle\">helmet</text><text x=\"530\" y=\"66\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"middle\" font-family=\"Noto Sans KR,sans-serif\" font-weight=\"bold\" dominant-baseline=\"middle\">head</text><text x=\"160\" y=\"100\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"end\" font-family=\"Noto Sans KR,sans-serif\" font-weight=\"normal\" dominant-baseline=\"middle\">person</text><rect x=\"180\" y=\"80\" width=\"136\" height=\"42\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"248\" y=\"101\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"middle\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">476</text><rect x=\"320\" y=\"80\" width=\"136\" height=\"42\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"388\" y=\"101\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"middle\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">3</text><rect x=\"460\" y=\"80\" width=\"136\" height=\"42\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"528\" y=\"101\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"middle\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">4</text><text x=\"160\" y=\"146\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"end\" font-family=\"Noto Sans KR,sans-serif\" font-weight=\"normal\" dominant-baseline=\"middle\">helmet</text><rect x=\"180\" y=\"126\" width=\"136\" height=\"42\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"248\" y=\"147\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"middle\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">1</text><rect x=\"320\" y=\"126\" width=\"136\" height=\"42\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"388\" y=\"147\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"middle\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">258</text><rect x=\"460\" y=\"126\" width=\"136\" height=\"42\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"528\" y=\"147\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"middle\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">19</text><text x=\"160\" y=\"192\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"end\" font-family=\"Noto Sans KR,sans-serif\" font-weight=\"normal\" dominant-baseline=\"middle\">head</text><rect x=\"180\" y=\"172\" width=\"136\" height=\"42\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"248\" y=\"193\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"middle\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">1</text><rect x=\"320\" y=\"172\" width=\"136\" height=\"42\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"388\" y=\"193\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"middle\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">9</text><rect x=\"460\" y=\"172\" width=\"136\" height=\"42\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"528\" y=\"193\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"middle\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">113</text><text x=\"160\" y=\"238\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"end\" font-family=\"Noto Sans KR,sans-serif\" font-weight=\"normal\" dominant-baseline=\"middle\">background</text><rect x=\"180\" y=\"218\" width=\"136\" height=\"42\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"248\" y=\"239\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"middle\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">8</text><rect x=\"320\" y=\"218\" width=\"136\" height=\"42\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"388\" y=\"239\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"middle\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">30</text><rect x=\"460\" y=\"218\" width=\"136\" height=\"42\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"528\" y=\"239\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"middle\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">43</text>", "regions": [{"id": "c00", "label": "예측 person · 정답 person — 476", "x": 180, "y": 80, "w": 136, "h": 42}, {"id": "c01", "label": "예측 person · 정답 helmet — 3", "x": 320, "y": 80, "w": 136, "h": 42}, {"id": "c02", "label": "예측 person · 정답 head — 4", "x": 460, "y": 80, "w": 136, "h": 42}, {"id": "c10", "label": "예측 helmet · 정답 person — 1", "x": 180, "y": 126, "w": 136, "h": 42}, {"id": "c11", "label": "예측 helmet · 정답 helmet — 258", "x": 320, "y": 126, "w": 136, "h": 42}, {"id": "c12", "label": "예측 helmet · 정답 head — 19", "x": 460, "y": 126, "w": 136, "h": 42}, {"id": "c20", "label": "예측 head · 정답 person — 1", "x": 180, "y": 172, "w": 136, "h": 42}, {"id": "c21", "label": "예측 head · 정답 helmet — 9", "x": 320, "y": 172, "w": 136, "h": 42}, {"id": "c22", "label": "예측 head · 정답 head — 113", "x": 460, "y": 172, "w": 136, "h": 42}, {"id": "c30", "label": "예측 background · 정답 person — 8", "x": 180, "y": 218, "w": 136, "h": 42}, {"id": "c31", "label": "예측 background · 정답 helmet — 30", "x": 320, "y": 218, "w": 136, "h": 42}, {"id": "c32", "label": "예측 background · 정답 head — 43", "x": 460, "y": 218, "w": 136, "h": 42}], "a": "c32"}, {"type": "code", "p": "<span style=\"color:var(--dim)\">[1교시]</span> 빈칸 1 — 클래스별 AP50 과 전체 mAP50 을 꺼내세요.", "code": "for i, c in enumerate(metrics.box.ap_class_index):\n    print(OURS[int(c)], metrics.box.{{}}[i])\nprint(metrics.box.{{}})   # 전체 mAP50", "a": [["ap50"], ["map50"]], "w": "클래스별 배열은 p · r · ap50 · ap, 전체 평균은 mp · mr · map50 · map 입니다.", "an": "빈칸 1 · 직접 구현 1-1"}, {"type": "order", "p": "<span style=\"color:var(--dim)\">[2교시]</span> match_errors 가 TP · FP · FN 을 나누는 순서로 배열하세요.", "items": ["예측을 점수 (conf) 가 높은 순으로 정렬한다", "같은 클래스 · 아직 안 쓴 정답 중 IoU 가 가장 큰 것을 찾는다", "IoU 가 기준 이상이면 TP (정답 사용됨), 아니면 FP", "끝까지 짝이 없는 정답을 FN 으로 모은다"], "w": "정답 하나는 예측 하나와만 짝지어집니다. 같은 사람에게 두 번째로 온 상자는 FP (중복).", "an": "직접 구현 2-1"}, {"type": "short", "p": "<span style=\"color:var(--dim)\">[2교시]</span> 가로 10 × 세로 10 상자 두 개가 가로로 5 만큼 겹치면 (세로는 모두 겹침) IoU 는? (분수 또는 소수 둘째 자리)", "a": ["1/3", "0.33", "0.333", "33%"], "w": "겹친 넓이 5 × 10 = 50, 합친 넓이 100 + 100 − 50 = 150 → 50 ÷ 150 = 1/3.", "an": "빈칸 2"}, {"type": "multi", "p": "<span style=\"color:var(--dim)\">[2교시]</span> v0.2 오류 분석 결과에 맞는 처방을 모두 고르세요.", "o": ["작은 머리 놓침 → imgsz ↑", "모자 → helmet 오인 → 모자 사진을 head 로 추가", "헛경보가 잦다 → conf 를 올린다", "head 를 자주 놓친다 → conf 를 0.9 로 크게 올려 헛것을 모두 없앤다"], "a": [0, 1, 2], "w": "conf 를 올리면 놓침 (FN) 이 더 늘어납니다. 원인에 맞는 처방을 골라야 합니다.", "an": "2교시 Step 3"}, {"type": "ox", "p": "<span style=\"color:var(--dim)\">[3교시]</span> 증강 hsv_h (색상) 를 크게 할수록 안전모 탐지에 항상 도움이 된다.", "a": false, "w": "색상을 크게 흔들면 노란 안전모가 파랗게 되는 등 색 단서가 망가집니다 (기본 0.015).", "an": "3교시 Step 1"}, {"type": "match", "p": "<span style=\"color:var(--dim)\">[3교시]</span> 인자와 뜻을 짝지으세요.", "left": ["mosaic", "freeze", "lr0"], "right": ["사진 4장을 한 장으로 붙이는 증강", "앞쪽 N 층을 학습하지 않게 얼림", "처음 학습률"], "a": [0, 1, 2], "w": "mosaic 은 실제와 달라 마지막 10 epoch 에 끄고 (close_mosaic), freeze=10 이면 Backbone 이 그대로 남습니다.", "an": "3교시 Step 1 · 2"}, {"type": "single", "p": "<span style=\"color:var(--dim)\">[3교시]</span> 증강 효과를 공정하게 비교하는 실험은?", "o": ["같은 조건에서 scale 하나만 바꾼다", "scale 과 epochs 를 함께 늘려 더 좋은 쪽을 고른다", "실험마다 seed 를 다르게 해서 다양성을 준다", "결과가 좋은 실험의 설정만 기록한다"], "a": 0, "w": "두 가지를 함께 바꾸면 무엇 덕분인지 모릅니다. args.yaml 로 차이가 하나뿐인지 확인합니다.", "an": "빈칸 3 · 3교시 Step 3"}, {"type": "short", "p": "<span style=\"color:var(--dim)\">[4교시]</span> imgsz 를 640 → 320 으로 줄이면 계산량은 대략 몇 배가 되나? (분수 또는 소수)", "a": ["1/4", "0.25", "4분의1", "4분의 1"], "w": "가로 · 세로가 절반 → 넓이 1/4. 대신 작은 머리도 절반 크기가 되어 head Recall 이 떨어집니다.", "an": "4교시 Step 2"}, {"type": "multi", "p": "<span style=\"color:var(--dim)\">[4교시]</span> Edge 제품의 모델 · 입력 크기 고르기에 대해 옳은 것을 모두 고르세요.", "o": ["n 에서 시작하고 모자랄 때 키운다", "후보 2개를 골라 보드에서 FPS 를 잰다", "ms 는 같은 장치 안에서만 비교한다", "Colab T4 의 ms 가 빠르면 Jetson 에서도 같은 속도가 나온다"], "a": [0, 1, 2], "w": "장치마다 속도가 크게 다릅니다. 최종 결정은 Day 5 Jetson TensorRT 측정으로 합니다.", "an": "4교시 Step 3"}, {"type": "code", "p": "<span style=\"color:var(--dim)\">[4교시]</span> size_table — head (2번 클래스) 의 AP50 과 추론 시간을 꺼내세요.", "code": "k = list(m.box.ap_class_index).{{}}(2)\nrows[s] = {\"head_AP50\": float(m.box.ap50[k]), \"ms\": m.speed[\"{{}}\"]}", "a": [["index"], ["inference"]], "w": "ap_class_index 에서 2 의 위치를 찾아 클래스별 배열을 읽고, 모델 계산 시간은 speed['inference'].", "an": "직접 구현 4-1"}, {"type": "single", "p": "<span style=\"color:var(--dim)\">[5교시]</span> v0.2 에서 출발해 helmet3 로 조금 더 학습하는 것을 무엇이라 하나?", "o": ["fine-tune", "처음부터 학습 (scratch)", "export", "INT8 보정"], "a": 0, "w": "이미 안전모를 아는 모델에서 출발하면 첫 epoch 부터 높고 적은 epoch 로 좋아집니다.", "an": "5교시 Step 1"}, {"type": "drop", "p": "<span style=\"color:var(--dim)\">[5교시]</span> 빈칸에 알맞은 것을 고르세요.", "p2": "같은 결과를 다시 만들 수 있는 성질을 {} 이라 한다. Ultralytics 는 학습 인자를 결과 폴더의 {} 에 저장하고, 우리는 출발점 · 버전 · 날짜를 {} 에 더한다.", "opts": [["재현성", "정확성", "확장성"], ["args.yaml", "data.yaml", "best.pt"], ["train_record.yaml", "results.csv", "weights/last.pt 의 메타데이터"]], "a": [0, 0, 0], "w": "seed · 출발점 · 인자 · 버전 · 날짜가 모두 있어야 다시 만들 수 있습니다.", "an": "직접 구현 5-1"}, {"type": "ox", "p": "<span style=\"color:var(--dim)\">[5교시]</span> 새로 학습한 모델은 항상 이전 모델보다 나으므로 검증 없이 바로 helmet_v0.3.pt 로 교체한다.", "a": false, "w": "pick_model 에 v0.2 의 mAP50 을 기준으로 줘서, 못할 때는 기준 모델을 씁니다 — 검증을 통과한 모델만 제품에.", "an": "예제 5-A"}, {"type": "single", "p": "<span style=\"color:var(--dim)\">[6교시]</span> YOLO26 을 <code>export(format=\"onnx\", imgsz=640, nms=False)</code> 로 내보냈을 때 출력 모양은?", "o": ["(1, 300, 6)", "(1, 7, 8400)", "(1, 84, 8400)", "(1, 3, 640, 640) 과 같은 모양의 마스크"], "a": 0, "w": "nms=False 는 NMS-free one-to-one 헤드 — 후보 300개 × [x1, y1, x2, y2, score, cls]. 기본 (None) 은 (1, 7, 8400) 으로 NMS 가 따로 필요합니다.", "an": "빈칸 6 · 6교시 Step 2"}, {"type": "drop", "p": "<span style=\"color:var(--dim)\">[6교시]</span> 빈칸에 알맞은 것을 고르세요.", "p2": "ONNX 는 계산 그래프를 적은 {} 형식이다. Edge 배포에서는 입력 크기를 {} 해서 내보내고, 그래프 구조는 {} 에 파일을 끌어다 놓아 본다.", "opts": [["표준 교환", "PyTorch 전용", "TensorRT 전용"], ["고정", "dynamic 으로", "매번 바꿔"], ["Netron", "Colab 파일 창", "jtop"]], "a": [0, 0, 0], "w": "엔진은 고정 크기가 가장 빠르게 최적화됩니다. Netron 은 입출력 이름 · 모양을 그림으로 보여 줍니다.", "an": "6교시 Step 1 · 3"}, {"type": "ox", "p": "<span style=\"color:var(--dim)\">[6교시]</span> .pt 와 ONNX 는 같은 모델이므로 점수 (score) 가 소수 끝자리까지 완전히 같아야만 합격이다.", "a": false, "w": "계산 순서 · 후처리 구현이 달라 점수는 조금 다를 수 있습니다. 같은 물체를 같은 클래스로 찾는지 (짝 · IoU) 와 val mAP 로 판단합니다.", "an": "직접 구현 6-1"}, {"type": "match", "p": "<span style=\"color:var(--dim)\">[7교시]</span> 배포 패키지 파일과 쓰임을 짝지으세요.", "left": ["helmet_v0.3.onnx", "calib/", "bench.csv"], "right": ["보드에서 엔진을 만드는 재료", "INT8 엔진의 값 범위를 재는 보정 이미지", "장치별 성능 기록 (Colab → Jetson 행 추가)"], "a": [0, 1, 2], "w": "videos/ 는 보드에서 같은 영상으로 결과를 비교하고, MODEL_CARD.md 는 데이터 · 지표 · 한계 · 권장 설정을 적습니다.", "an": "7교시 Step 2"}, {"type": "hot", "p": "<span style=\"color:var(--dim)\">[7교시]</span> Jetson 으로 가져가도 <b>쓸 수 없는</b> 파일을 클릭하세요.", "w": "TensorRT 엔진은 GPU 세대 (T4 7.5 vs Orin 8.7) · TensorRT 버전 · CPU 구조에 묶입니다. ONNX 를 가져가 보드에서 빌드합니다.", "an": "7교시 Step 1", "viewBox": "0 0 640 260", "sw": 640, "svg": "<text x=\"20\" y=\"18\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"start\" font-family=\"Noto Sans KR,sans-serif\" font-weight=\"bold\" dominant-baseline=\"middle\">deploy/ 후보 파일 — Jetson 으로 가져갈 패키지</text><rect x=\"40\" y=\"40\" width=\"520\" height=\"30\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"56\" y=\"55\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"start\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">helmet_v0.3.onnx</text><rect x=\"40\" y=\"76\" width=\"520\" height=\"30\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"56\" y=\"91\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"start\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">data.yaml</text><rect x=\"40\" y=\"112\" width=\"520\" height=\"30\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"56\" y=\"127\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"start\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">calib/  (보정 이미지 100장)</text><rect x=\"40\" y=\"148\" width=\"520\" height=\"30\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"56\" y=\"163\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"start\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">helmet_v0.3.engine  (Colab T4 에서 빌드)</text><rect x=\"40\" y=\"184\" width=\"520\" height=\"30\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"56\" y=\"199\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"start\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">MODEL_CARD.md</text><rect x=\"40\" y=\"220\" width=\"520\" height=\"30\" rx=\"6\" fill=\"#14203a\" stroke=\"#6b7280\" stroke-width=\"1\"/><text x=\"56\" y=\"235\" font-size=\"12\" fill=\"#dbe4f0\" text-anchor=\"start\" font-family=\"Consolas,D2Coding,monospace\" font-weight=\"normal\" dominant-baseline=\"middle\">bench.csv</text>", "regions": [{"id": "onnx", "label": "helmet_v0.3.onnx", "x": 40, "y": 40, "w": 520, "h": 30}, {"id": "yaml", "label": "data.yaml", "x": 40, "y": 76, "w": 520, "h": 30}, {"id": "calib", "label": "calib/  (보정 이미지 100장)", "x": 40, "y": 112, "w": 520, "h": 30}, {"id": "engine", "label": "helmet_v0.3.engine  (Colab T4 에서 빌드)", "x": 40, "y": 148, "w": 520, "h": 30}, {"id": "card", "label": "MODEL_CARD.md", "x": 40, "y": 184, "w": 520, "h": 30}, {"id": "bench", "label": "bench.csv", "x": 40, "y": 220, "w": 520, "h": 30}], "a": "engine"}, {"type": "order", "p": "<span style=\"color:var(--dim)\">[7교시]</span> 학습한 모델을 Jetson 제품에 넣는 흐름으로 배열하세요.", "items": ["Colab 에서 v0.2 보다 나은지 검증한다", "ONNX 로 내보내고 .pt 와 결과를 비교한다", "배포 패키지 (ONNX · 보정 이미지 · 모델 카드) 를 보드로 옮긴다", "보드에서 TensorRT 엔진을 빌드한다"], "w": "Day 7 의 모델 업데이트 절차도 같은 순서입니다 — 검증 통과 시에만 교체.", "an": "5 · 6 · 7교시"}, {"type": "short", "p": "<span style=\"color:var(--dim)\">[7교시]</span> 모델 카드의 다섯 절 중, 2교시 오류 분석에서 찾은 약점 (작은 머리 · 모자 오인) 을 적는 절의 이름은? (예: ○○○ ○○)", "a": ["알려진 한계", "알려진한계", "한계"], "w": "모델 · 데이터 · 지표 · 알려진 한계 · 권장 설정 — 숫자만으로 모르는 약점을 적어야 어디까지 믿을지 판단할 수 있습니다.", "an": "직접 구현 7-1"}, {"type": "short", "p": "<span style=\"color:var(--dim)\">[7교시]</span> 보정 이미지 100장을 누가 골라도 같게 하려고 random.Random( ) 에 넣는 수업 seed 는? (숫자)", "a": ["0"], "w": "random.Random(0).sample(train_imgs, 100) — seed 를 정하면 언제 다시 해도 같은 100장.", "an": "빈칸 7"}]}];
+const NQ = Q.reduce((t, s) => t + s.qs.length, 0);
+const TYPES = {
+  single:{n:'단일 선택',c:'#60a5fa'}, multi:{n:'다중 선택',c:'#c084fc'}, ox:{n:'O/X',c:'#f5b942'},
+  short:{n:'단답형',c:'#2dd4bf'}, drop:{n:'선택형 빈칸',c:'#93c5fd'}, match:{n:'짝 맞추기',c:'#f472b6'},
+  order:{n:'순서 배열',c:'#fb923c'}, hot:{n:'핫스팟',c:'#4ade80'}, code:{n:'코드 완성',c:'#a3e635'}
+};
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const strip = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
+const norm = s => String(s ?? '').toLowerCase().replace(/\s+/g, '').replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
+function rng(seed){ let h = 2166136261; for (const c of seed) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 100000) / 100000; }; }
+function shuffled(arr, seed){ const r = rng(seed), idx = arr.map((_, i) => i); for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; } if (idx.every((v, i) => v === i) && idx.length > 1) idx.push(idx.shift()); return idx; }
+
+// ── 상태 ──
+let tab = 0;
+const graded = Q.map(() => false);
+const ans = Q.map((s, i) => s.qs.map((q, k) => init(q, `${i}-${k}`)));
+function init(q, id){
+  switch (q.type) {
+    case 'single': case 'ox': case 'hot': return null;
+    case 'multi': return [];
+    case 'short': return '';
+    case 'drop': return q.opts.map(() => -1);
+    case 'match': return q.left.map(() => -1);
+    case 'order': return shuffled(q.items, 'o' + id);          // 현재 화면 순서(원래 인덱스)
+    case 'flash': return { flipped:false, self:null };
+    case 'code': return q.a.map(() => '');
+  }
+}
+function answered(q, a){
+  switch (q.type) {
+    case 'single': case 'ox': case 'hot': return a !== null;
+    case 'multi': return a.length > 0;
+    case 'short': return a.trim() !== '';
+    case 'drop': case 'match': return a.every(v => v >= 0);
+    case 'order': return true;
+    case 'flash': return a.self !== null;
+    case 'code': return a.every(v => v.trim() !== '');
+  }
+}
+function correct(q, a){
+  switch (q.type) {
+    case 'single': case 'hot': return a === q.a;
+    case 'ox': return a === q.a;
+    case 'multi': return a.length === q.a.length && q.a.every(x => a.includes(x));
+    case 'short': return q.a.some(x => norm(x) === norm(a));
+    case 'drop': return a.every((v, i) => v === q.a[i]);
+    case 'match': return a.every((v, i) => v === q.a[i]);
+    case 'order': return a.every((v, i) => v === i);
+    case 'flash': return a.self === true;
+    case 'code': return a.every((v, i) => q.a[i].some(x => norm(x) === norm(v)));
+  }
+}
+const scoreOf = i => ans[i].filter((a, k) => correct(Q[i].qs[k], a)).length;
+
+// ── 답 문자열 (오답 정리용) ──
+const L = '①②③④⑤⑥⑦⑧';
+function fmt(q, a, right){
+  switch (q.type) {
+    case 'single': return right ? `${L[q.a]} ${strip(q.o[q.a])}` : (a === null ? '미응답' : `${L[a]} ${strip(q.o[a])}`);
+    case 'multi': { const v = right ? q.a : a; return v.length ? [...v].sort().map(i => L[i]).join(' ') : '미응답'; }
+    case 'ox': { const v = right ? q.a : a; return v === null ? '미응답' : (v ? 'O' : 'X'); }
+    case 'short': return right ? q.a[0] : (a.trim() || '미응답');
+    case 'drop': return (right ? q.a : a).map((v, i) => v < 0 ? '?' : strip(q.opts[i][v])).join(' / ');
+    case 'match': return (right ? q.a : a).map((v, i) => `${strip(q.left[i])}→${v < 0 ? '?' : strip(q.right[v])}`).join(', ');
+    case 'order': return (right ? q.items.map((_, i) => i) : a).map(i => strip(q.items[i])).join(' → ');
+    case 'hot': { const v = right ? q.a : a; return v === null ? '미응답' : (q.regions.find(r => r.id === v) || {}).label; }
+    case 'flash': return right ? strip(q.back) : (a.self === null ? '미응답' : (a.self ? '알았다' : '몰랐다'));
+    case 'code': return (right ? q.a.map(x => x[0]) : a.map(v => v || '?')).join(' / ');
+  }
+}
+
+// ── 렌더 ──
+function renderTabs(){
+  $('#tabs').innerHTML = Q.map((s, i) => {
+    const n = ans[i].filter((a, k) => answered(s.qs[k], a)).length;
+    return `<button class="${i === tab ? 'active' : ''} ${graded[i] ? 'graded' : ''}" data-i="${i}">${s.t}<span class="s">${graded[i] ? scoreOf(i) + '/' + s.qs.length : n + '/' + s.qs.length}</span></button>`;
+  }).join('');
+  $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => { tab = +b.dataset.i; history.replaceState(null, '', '#t' + (tab + 1)); render(); window.scrollTo({ top: 0 }); });
+}
+function qHTML(q, k){
+  const a = ans[tab][k], g = graded[tab], id = `${tab}-${k}`, dis = g ? 'disabled' : '';
+  const ok = g && correct(q, a);
+  let body = '';
+  switch (q.type) {
+    case 'single':
+    case 'multi': {
+      const isM = q.type === 'multi';
+      body = (isM ? '<div class="hint" style="margin:-4px 0 8px">정답을 <b>모두</b> 고르세요.</div>' : '') + '<div class="opts">' + q.o.map((o, j) => {
+        const sel = isM ? a.includes(j) : a === j, isA = isM ? q.a.includes(j) : q.a === j;
+        let c = sel ? 'sel' : '';
+        if (g) c = isA && sel ? 'ok' : (sel ? 'bad' : (isA ? (isM ? 'miss' : 'ok') : ''));
+        const box = isM ? (sel ? '☑' : '☐') : L[j];
+        return `<button class="opt ${c}" data-k="${k}" data-j="${j}" ${dis}><span class="box">${box}</span> ${o}</button>`;
+      }).join('') + '</div>';
+      break;
+    }
+    case 'ox':
+      body = '<div class="ox">' + [true, false].map(v => {
+        let c = a === v ? 'active' : '';
+        if (g) c = (q.a === v ? 'opt ok' : (a === v ? 'opt bad' : ''));
+        return `<button class="oxb ${c}" data-k="${k}" data-v="${v}" ${dis} aria-label="${v ? '참' : '거짓'}">${v ? 'O' : 'X'}</button>`;
+      }).join('') + '</div>';
+      break;
+    case 'short':
+      body = `<input type="text" class="sa" data-k="${k}" value="${esc(a)}" placeholder="정답 입력" style="width:min(100%,320px)" ${dis}>`;
+      break;
+    case 'drop': {
+      let i = 0;
+      body = '<div class="fill">' + q.p2.replace(/\{\}/g, () => {
+        const n = i++;
+        const opts = q.opts[n].map((o, j) => `<option value="${j}" ${a[n] === j ? 'selected' : ''}>${esc(strip(o))}</option>`).join('');
+        const st = g ? `style="border-color:${a[n] === q.a[n] ? 'var(--green)' : 'var(--red)'}"` : '';
+        return `<select class="dd" data-k="${k}" data-n="${n}" ${dis} ${st}><option value="-1">선택</option>${opts}</select>`;
+      }) + '</div>';
+      break;
+    }
+    case 'match': {
+      const order = shuffled(q.right, 'm' + id);
+      body = q.left.map((l, i) => {
+        const opts = order.map(j => `<option value="${j}" ${a[i] === j ? 'selected' : ''}>${esc(strip(q.right[j]))}</option>`).join('');
+        const c = g ? (a[i] === q.a[i] ? 'ok' : 'bad') : '';
+        return `<div class="mrow ${c}"><span class="l">${l}</span><span class="arr">↔</span><select class="mm" data-k="${k}" data-i="${i}" ${dis}><option value="-1">짝 선택</option>${opts}</select></div>`;
+      }).join('');
+      break;
+    }
+    case 'order':
+      body = '<div class="hint" style="margin:-4px 0 8px">끌어다 놓거나 ▲▼ 버튼으로 순서를 바꾸세요.</div><ol class="ord" data-k="' + k + '">' + a.map((it, pos) => {
+        const c = g ? (it === pos ? 'ok' : 'bad') : '';
+        return `<li class="${c}" draggable="${!g}" data-pos="${pos}"><span class="k">${pos + 1}</span><span>${q.items[it]}</span><span class="mv"><button data-k="${k}" data-pos="${pos}" data-d="-1" ${dis || (pos === 0 ? 'disabled' : '')} aria-label="위로">▲</button><button data-k="${k}" data-pos="${pos}" data-d="1" ${dis || (pos === a.length - 1 ? 'disabled' : '')} aria-label="아래로">▼</button></span></li>`;
+      }).join('') + '</ol>';
+      break;
+    case 'hot': {
+      const regs = q.regions.map(r => {
+        let c = a === r.id ? 'sel' : '';
+        if (g) c = r.id === q.a ? 'ok' : (a === r.id ? 'bad' : '');
+        const shape = r.shape === 'circle' ? `<circle cx="${r.x}" cy="${r.y}" r="${r.r}"` : `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="6"`;
+        return `${shape} class="rg ${c}" data-k="${k}" data-r="${r.id}" tabindex="${g ? -1 : 0}" role="button" aria-label="${esc(r.label)}"><title>${esc(r.label)}</title>${r.shape === 'circle' ? '</circle>' : '</rect>'}`;
+      }).join('');
+      body = `<div class="hot"><svg viewBox="${q.viewBox}" width="${q.sw}" xmlns="http://www.w3.org/2000/svg">${q.svg}${regs}</svg></div>` +
+        `<div class="hint" style="margin-top:6px">선택: <b style="color:var(--amber)">${a === null ? '없음' : esc((q.regions.find(r => r.id === a) || {}).label)}</b></div>`;
+      break;
+    }
+    case 'flash':
+      body = `<div class="card ${a.flipped ? 'flip' : ''}" data-k="${k}"><div class="in"><div class="f">${q.front}</div><div class="b">${q.back}</div></div></div>` +
+        `<div class="selfrow"><button class="flipb" data-k="${k}" ${g ? 'disabled' : ''}>${a.flipped ? '앞면 보기' : '🔄 카드 뒤집기'}</button>` +
+        `<button class="selfb ${a.self === true ? 'active' : ''}" data-k="${k}" data-v="1" ${g || !a.flipped ? 'disabled' : ''}>✅ 알았다</button>` +
+        `<button class="selfb ${a.self === false ? 'active' : ''}" data-k="${k}" data-v="0" ${g || !a.flipped ? 'disabled' : ''}>❌ 몰랐다</button>` +
+        `<span class="hint">${a.flipped ? '정답과 비교해 스스로 채점하세요.' : '먼저 답을 떠올린 뒤 뒤집으세요.'}</span></div>`;
+      break;
+    case 'code': {
+      let i = 0;
+      body = '<pre>' + esc(q.code).replace(/\{\{\}\}/g, () => {
+        const n = i++;
+        const w = Math.max(5, (q.a[n][0] || '').length + 2);
+        const st = g ? `style="border-color:${q.a[n].some(x => norm(x) === norm(a[n])) ? 'var(--green)' : 'var(--red)'};width:${w}ch"` : `style="width:${w}ch"`;
+        return `<input type="text" class="ci" data-k="${k}" data-n="${n}" value="${esc(a[n])}" ${dis} ${st} aria-label="빈칸 ${n + 1}">`;
+      }) + '</pre>';
+      break;
+    }
+  }
+  const t = TYPES[q.type];
+  const prompt = q.type === 'drop' ? (q.p || '') : (q.type === 'flash' ? (q.p || '카드 앞면의 질문에 답을 떠올린 뒤 뒤집어 확인하세요.') : q.p);
+  let fb = '';
+  if (g) {
+    const right = q.type === 'flash' ? '' : `<div>정답: <b>${esc(fmt(q, a, true))}</b></div>`;
+    fb = `<div class="fb ${ok ? 'ok' : 'bad'}"><b class="v">${ok ? '정답' : '오답'}</b>${right}${q.w}<span class="anim">확인: ${q.an}</span></div>`;
+  }
+  const un = !g && !answered(q, a) && attempted[tab] ? 'unans' : '';
+  return `<div class="q ${g ? (ok ? 'ok' : 'bad') : un}"><div class="qh"><span class="n">문항 ${k + 1}</span><span class="ty" style="color:${t.c};border-color:${t.c}">${t.n}</span></div><div class="p">${prompt}</div>${body}${fb}</div>`;
+}
+const attempted = Q.map(() => false);
+function render(){
+  renderTabs();
+  const s = Q[tab];
+  $('#sheet').innerHTML = `<div class="head"><span class="t">${s.t}</span><span class="a">🎬 ${s.anim}</span></div>` + s.qs.map((q, k) => qHTML(q, k)).join('');
+  bind();
+  const nm = $('#name').value, g = graded[tab];
+  if (g) {
+    const sc = scoreOf(tab); $('#rscore').textContent = `${sc}/${s.qs.length}`;
+    if (nm.trim()) { $('#rcode').textContent = codeFor(nm, tab + 1, sc); $('#rhint').textContent = '결과 코드'; }
+    else { $('#rcode').textContent = '—'; $('#rhint').textContent = '이름을 입력하면 결과 코드가 나옵니다.'; }
+  } else {
+    $('#rcode').textContent = '—'; $('#rscore').textContent = '';
+    const n = ans[tab].filter((a, k) => answered(s.qs[k], a)).length;
+    $('#rhint').textContent = `${n}/${s.qs.length} 응답. 채점하기를 누르면 잠깁니다.`;
+  }
+  $('#gradeBtn').disabled = g;
+}
+function bind(){
+  const S = $('#sheet'), A = ans[tab];
+  S.querySelectorAll('.opt[data-j]').forEach(b => b.onclick = () => {
+    const k = +b.dataset.k, j = +b.dataset.j, q = Q[tab].qs[k];
+    if (q.type === 'multi') { const i = A[k].indexOf(j); i < 0 ? A[k].push(j) : A[k].splice(i, 1); }
+    else A[k] = A[k] === j ? null : j;
+    render();
+  });
+  S.querySelectorAll('.oxb').forEach(b => b.onclick = () => { const k = +b.dataset.k, v = b.dataset.v === 'true'; A[k] = A[k] === v ? null : v; render(); });
+  S.querySelectorAll('.sa').forEach(i => i.oninput = () => { A[+i.dataset.k] = i.value; renderTabs(); });
+  S.querySelectorAll('.ci').forEach(i => i.oninput = () => { A[+i.dataset.k][+i.dataset.n] = i.value; renderTabs(); });
+  S.querySelectorAll('.dd').forEach(s => s.onchange = () => { A[+s.dataset.k][+s.dataset.n] = +s.value; renderTabs(); });
+  S.querySelectorAll('.mm').forEach(s => s.onchange = () => { A[+s.dataset.k][+s.dataset.i] = +s.value; renderTabs(); });
+  S.querySelectorAll('.ord .mv button').forEach(b => b.onclick = () => {
+    const k = +b.dataset.k, p = +b.dataset.pos, d = +b.dataset.d, arr = A[k];
+    [arr[p], arr[p + d]] = [arr[p + d], arr[p]]; render();
+  });
+  S.querySelectorAll('.ord').forEach(ol => {
+    const k = +ol.dataset.k; let from = null;
+    ol.querySelectorAll('li').forEach(li => {
+      li.addEventListener('dragstart', e => { from = +li.dataset.pos; li.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(from)); });
+      li.addEventListener('dragend', () => li.classList.remove('drag'));
+      li.addEventListener('dragover', e => { if (from !== null) { e.preventDefault(); li.classList.add('over'); } });
+      li.addEventListener('dragleave', () => li.classList.remove('over'));
+      li.addEventListener('drop', e => { e.preventDefault(); const to = +li.dataset.pos; if (from === null || from === to) return; const arr = A[k]; const [x] = arr.splice(from, 1); arr.splice(to, 0, x); from = null; render(); });
+    });
+  });
+  S.querySelectorAll('.rg').forEach(r => {
+    const pick = () => { if (graded[tab]) return; const k = +r.dataset.k; A[k] = A[k] === r.dataset.r ? null : r.dataset.r; render(); };
+    r.addEventListener('click', pick);
+    r.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+  });
+  S.querySelectorAll('.flipb').forEach(b => b.onclick = () => { const k = +b.dataset.k; A[k].flipped = !A[k].flipped; render(); });
+  S.querySelectorAll('.card').forEach(c => c.onclick = () => { if (graded[tab]) return; const k = +c.dataset.k; A[k].flipped = !A[k].flipped; render(); });
+  S.querySelectorAll('.selfb').forEach(b => b.onclick = () => { const k = +b.dataset.k; A[k].self = b.dataset.v === '1'; render(); });
+}
+
+// ── 채점 · 결과 코드 ──
+function hash(s){ let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h.toString(16).padStart(8, '0').slice(-4); }
+function codeFor(name, t, score){ return `${t}${'ABCDEFGHIJK'[Math.round(10 - score * 10 / Q[t - 1].qs.length)] || 'K'}-${hash(`${name.trim()}|${t}|${score}|yeday3quiz`)}`; }
+$('#gradeBtn').onclick = () => {
+  const s = Q[tab], n = ans[tab].filter((a, k) => answered(s.qs[k], a)).length;
+  attempted[tab] = true;
+  if (n < s.qs.length && !confirm(`아직 ${s.qs.length - n}문항에 답하지 않았습니다. 그래도 채점할까요? (미응답은 오답 처리)`)) { render(); return; }
+  graded[tab] = true; render();
+};
+$('#resetBtn').onclick = () => {
+  if (!confirm(`답을 모두 지우고 다시 풀까요?`)) return;
+  graded[tab] = false; attempted[tab] = false;
+  ans[tab] = Q[tab].qs.map((q, k) => init(q, `${tab}-${k}`)); render();
+};
+$('#name').oninput = render;
+
+// ── 제출 · 오답 정리 ──
+let lastHtml = '', lastText = '';
+function buildReport(){
+  const nm = $('#name').value.trim() || '(이름 없음)', ds = new Date().toLocaleString('ko-KR');
+  let h = `<h3>YOLO Edge Day 3 (평가 · 튜닝 · Export) 복습 워크시트 — 오답 정리</h3><div class="meta">${esc(nm)} · ${ds}</div>`;
+  let t = `YOLO Edge Day 3 (평가 · 튜닝 · Export) 복습 워크시트 — 오답 정리\n이름: ${nm}\n일시: ${ds}\n\n`;
+  let tot = 0, cnt = 0;
+  const byType = {};
+  Q.forEach((s, i) => {
+    if (!graded[i]) return;
+    const sc = scoreOf(i); tot += sc; cnt++;
+    s.qs.forEach((q, k) => { const b = byType[q.type] ||= [0, 0]; b[1]++; if (correct(q, ans[i][k])) b[0]++; });
+    const code = $('#name').value.trim() ? codeFor($('#name').value, i + 1, sc) : '—';
+    const wrong = s.qs.map((q, k) => ({ q, k, a: ans[i][k] })).filter(x => !correct(x.q, x.a));
+    h += `<div class="sec">${esc(s.t)} — ${sc}/${s.qs.length} · 결과 코드 ${code}</div>`;
+    t += `[${s.t}] ${sc}/${s.qs.length} · 결과 코드 ${code}\n`;
+    if (!wrong.length) { h += `<div class="ok">전부 정답 🎉</div>`; t += '  전부 정답\n\n'; return; }
+    h += '<table><tr><th>#</th><th>유형</th><th>문항</th><th>내 답</th><th>정답</th><th>다시 볼 곳</th></tr>';
+    wrong.forEach(({ q, k, a }) => {
+      const qt = strip(q.type === 'flash' ? q.front : (q.p || q.p2 || '')).replace(/\s+/g, ' ').slice(0, 70);
+      const my = fmt(q, a, false), co = fmt(q, a, true);
+      h += `<tr><td>${k + 1}</td><td>${TYPES[q.type].n}</td><td>${esc(qt)}</td><td class="bad">${esc(my)}</td><td class="ok">${esc(co)}</td><td>${esc(strip(q.an))}</td></tr>`;
+      t += `  ${k + 1}. [${TYPES[q.type].n}] ${qt}\n     내 답: ${my}\n     정답: ${co}\n     다시 볼 곳: ${strip(q.an)}\n`;
+    });
+    h += '</table>'; t += '\n';
+  });
+  const notGraded = Q.map((s, i) => graded[i] ? null : i + 1).filter(x => x);
+  const typeLine = Object.entries(byType).map(([k, [c, n]]) => `${TYPES[k].n} ${c}/${n}`).join(' · ');
+  const sum = `<div class="sum"><span>총점 ${tot}/${NQ} · ${Math.round(tot / NQ * 100)}점</span>${notGraded.length ? `<span class="none">미채점: ${notGraded.join(', ')}</span>` : ''}</div>` + (typeLine ? `<div class="meta">유형별 정답: ${typeLine}</div>` : '');
+  h = h.replace('</div>', '</div>' + sum);
+  t = t.replace('\n\n', `\n총점 ${tot}/${NQ} · ${Math.round(tot / NQ * 100)}점${notGraded.length ? ' · 미채점 ' + notGraded.join(', ') + '교시' : ''}\n유형별 정답: ${typeLine}\n\n`);
+  lastHtml = h; lastText = t;
+  return h;
+}
+$('#submitBtn').onclick = () => {
+  if (!graded.some(x => x)) { alert('먼저 채점하기를 누르세요.'); return; }
+  $('#dgBody').innerHTML = buildReport(); $('#toast').textContent = ''; $('#dlg').showModal();
+};
+$('#closeBtn').onclick = () => $('#dlg').close();
+$('#captureBtn').onclick = async () => {
+  const htmlDoc = `<meta charset="utf-8">` + lastHtml.replace(/ class="[^"]*"/g, '').replace(/<table>/g, '<table border="1" style="border-collapse:collapse">');
+  try {
+    if (navigator.clipboard && window.ClipboardItem) {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([htmlDoc], { type: 'text/html' }), 'text/plain': new Blob([lastText], { type: 'text/plain' }) })]);
+      $('#toast').textContent = '복사했습니다 — 안내받은 제출처에 붙여 넣으세요.'; return;
+    }
+  } catch (e) {}
+  const ta = document.createElement('textarea'); ta.value = lastText; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  $('#dlg').appendChild(ta); ta.focus(); ta.select();
+  const ok = document.execCommand('copy'); ta.remove();
+  $('#toast').textContent = ok ? '텍스트로 복사했습니다.' : '복사하지 못했습니다 — 직접 선택해 복사하세요.';
+};
+
+$('#legend').innerHTML = Object.values(TYPES).map(t => `<span class="tag" style="color:${t.c};border-color:${t.c}55">${t.n}</span>`).join('');
+// worksheet.html#t3 → 3교시 탭으로 바로 열기 (노트북 교시별 링크)
+function fromHash(){ const m = location.hash.match(/^#t([1-8])$/); if (m) { tab = +m[1] - 1; } }
+fromHash();
+window.addEventListener('hashchange', () => { fromHash(); render(); window.scrollTo({ top: 0 }); });
+render();
+</script>
+</body>
+</html>
