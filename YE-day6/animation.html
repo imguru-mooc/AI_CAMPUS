@@ -329,7 +329,7 @@ function greedy(M, thr) { const n = M.length, m = n ? M[0].length : 0, cells = [
 // ═════════ 1교시 ═════════
 LESSONS.push({
   id: 'd6-1', p: 1, title: 'IoU 로 잇기', nav: 'IoU 손으로 · 탐욕 매칭 · 단순 추적기의 한계', video: '한 명씩 걷는 영상 one_by_one',
-  sub: '안내 1교시 Step 1 ~ 4 · 빈칸 1 <code>IoU</code> · 직접 구현 1-1 <code>iou_matrix · greedy_match</code>',
+  sub: '안내 1교시 Step 1 ~ 3 · 빈칸 1 <code>IoU</code> · 직접 구현 1-1 <code>iou_matrix · greedy_match</code>',
   goals: ['탐지는 <b>기억이 없다</b>', 'IoU = 겹침 ÷ <b>합집합</b>', '<b>큰 짝부터</b> 잇는 탐욕 매칭', '남은 탐지 = <b>새 ID</b>'],
   scenes: [
     { t: 'IoU — 상자를 끌어 보세요',
@@ -417,7 +417,7 @@ LESSONS.push({
 // ═════════ 2교시 ═════════
 LESSONS.push({
   id: 'd6-2', p: 2, title: 'ByteTrack', nav: '프레임마다 두 단계 · 설정별 ID · FPS 와 buffer', video: '사람 영상 people_walk',
-  sub: '안내 2교시 Step 1 ~ 4 · 빈칸 2 <code>high · low</code> · 직접 구현 2-1 <code>Tracker.update</code>',
+  sub: '안내 2교시 Step 1 ~ 3 · 빈칸 2 <code>high · low</code> · 직접 구현 2-1 <code>Tracker.update</code>',
   goals: ['<b>1단계</b> 높은 점수 → 모든 트랙', '<b>2단계</b> 낮은 점수 → 남은 트랙', '<b>buffer</b> 동안 기다리며 예측', '<b>min_hits</b> · 중복 거르기'],
   scenes: [
     { t: '프레임마다 두 단계 — 슬라이더로 넘겨 보세요',
@@ -488,7 +488,7 @@ LESSONS.push({
 // ═════════ 3교시 ═════════
 LESSONS.push({
   id: 'd6-3', p: 3, title: '짝짓기', nav: '머리 자리 조절 · 상태 타임라인 · 모델의 착각', video: '매장 영상 store_aisle',
-  sub: '안내 3교시 Step 1 ~ 4 · 빈칸 3 <code>head_region</code> · 직접 구현 3-1 <code>assign_ppe</code>',
+  sub: '안내 3교시 Step 1 ~ 3 · 빈칸 3 <code>head_region</code> · 직접 구현 3-1 <code>assign_ppe</code>',
   goals: ['상자는 <b>따로</b> 나온다', '머리 자리 = 사람 상자 <b>위쪽</b>', '부품 <b>중심</b> 이 안이면 그 사람', '<b>unknown</b> 은 증거가 아니다'],
   scenes: [
     { t: '머리 자리 — 위 · 아래 끝을 바꿔 보세요',
@@ -556,7 +556,7 @@ function segDist(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(
 function polyDist(p, P) { return Math.min(...P.map((a, i) => segDist(p, a, P[(i + 1) % P.length]))); }
 LESSONS.push({
   id: 'd6-4', p: 4, title: '위험 구역', nav: '구역 꼭짓점 끌기 · 발 vs 중심 · pointPolygonTest', video: '현장 영상 worker_zone',
-  sub: '안내 4교시 Step 1 ~ 4 · 빈칸 4 <code>pointPolygonTest</code> · 직접 구현 4-1 <code>Zone</code>',
+  sub: '안내 4교시 Step 1 ~ 3 · 빈칸 4 <code>pointPolygonTest</code> · 직접 구현 4-1 <code>Zone</code>',
   goals: ['구역 = <b>다각형</b>', '좌표는 <b>비율</b> (0 ~ 1)', '판정은 <b>발</b> 위치', '안 +1 · 선 <b>0</b> · 밖 −1'],
   scenes: [
     { t: '구역 꼭짓점을 끌어 보세요',
@@ -652,7 +652,7 @@ function scEvents(p) { // store_cam 의 두 규칙 + 쿨다운
 // ═════════ 5교시 ═════════
 LESSONS.push({
   id: 'd6-5', p: 5, title: '지속 시간 규칙', nav: 'on · off 바꾸기 · 한 사람의 상태 따라가기 · 프레임 vs 초', video: '복도 영상 hallway_walk',
-  sub: '안내 5교시 Step 1 ~ 4 · 빈칸 5 <code>since</code> · 직접 구현 5-1 <code>DurationRule.update</code>',
+  sub: '안내 5교시 Step 1 ~ 3 · 빈칸 5 <code>since</code> · 직접 구현 5-1 <code>DurationRule.update</code>',
   goals: ['프레임마다 판정 = <b>깜빡임</b>', '<b>on_sec</b> 켜짐 · <b>off_sec</b> 꺼짐 지연', '기준은 프레임이 아니라 <b>초</b>', '상태는 <b>ID</b> 마다 따로'],
   scenes: [
     { t: 'on_sec · off_sec 를 바꿔 보세요',
@@ -733,7 +733,7 @@ LESSONS.push({
 // ═════════ 6교시 ═════════
 LESSONS.push({
   id: 'd6-6', p: 6, title: '경보 · 기록', nav: 'CSV 가 쌓이는 모습 · 쿨다운 · 스냅샷', video: '720p 30 FPS 현장 영상 worker_cam',
-  sub: '안내 6교시 Step 1 ~ 4 · 빈칸 6 <code>csv · imwrite</code> · 직접 구현 6-1 <code>EventLog.log</code>',
+  sub: '안내 6교시 Step 1 ~ 3 · 빈칸 6 <code>csv · imwrite</code> · 직접 구현 6-1 <code>EventLog.log</code>',
   goals: ['사건 = CSV <b>두 줄</b>', '시작 순간 <b>스냅샷</b>', '기록 ≠ <b>경보</b>', '같은 규칙 <b>쿨다운</b> 10초'],
   scenes: [
     { t: 'events.csv 가 쌓이는 모습 — 재생해 보세요',
@@ -803,7 +803,7 @@ LESSONS.push({
 // ═════════ 7교시 ═════════
 LESSONS.push({
   id: 'd6-7', p: 7, title: 'v0.6 통합', nav: '한 프레임의 흐름 · 설정 바꿔 보기 · replay vs 실시간', video: '720p 30 FPS 매장 영상 store_cam',
-  sub: '안내 7교시 Step 1 ~ 4 · 빈칸 7 <code>groupby</code> · 직접 구현 7-1 <code>SafetyPipeline.step</code>',
+  sub: '안내 7교시 Step 1 ~ 3 · 빈칸 7 <code>groupby</code> · 직접 구현 7-1 <code>SafetyPipeline.step</code>',
   goals: ['<b>SafetyPipeline.step</b> 하나로', 'detector.conf <b>0.10</b>', '<b>--replay</b> 로 GPU 없이', '추적 + 규칙 ≈ <b>0.2 ms</b>'],
   scenes: [
     { t: '한 프레임의 흐름',
@@ -851,7 +851,7 @@ LESSONS.push({
         X('<p>탐지를 고정해 두면 (replay) <b>규칙 설정만 바꾼 효과</b> 를 정확히 볼 수 있습니다. 구역은 들어가는 순간이 중요해 on_sec 을 0.5초로 더 짧게 둡니다.</p>');
       } },
     { t: 'replay vs 실시간',
-      code: '# GPU 없이 — 저장한 탐지로 같은 코드\npython3 -m safetycam.app --config config.yaml --replay ~/safetycam-data/dets_v03.json:store_cam\n# 보드에서 — 엔진 · realtime\nbash scripts/run_docker.sh python3 -m safetycam.app --config config.yaml --profile balanced',
+      code: '# GPU 없이 — 저장한 탐지로 같은 코드\npython3 -m safetycam.app --config config.yaml --replay ~/safetycam-data/dets_v03.json:store_cam\n# 보드에서 — 엔진 · realtime\npython3 -m safetycam.app --config config.yaml --profile balanced',
       init() { this.step = 1; UI.seg('프레임 흉내', ['replay (모든 프레임)', '실시간 · 2장 중 1장 처리', '실시간 · 3장 중 1장 처리'], 0, i => { this.step = [1, 2, 3][i]; }); this.st = UI.stat();
         UI.note('실시간에서 처리가 느려 프레임을 건너뛰는 상황을, store_cam 의 조건 기록에서 프레임을 빼서 흉내 냅니다 (시각은 프레임 번호 ÷ 30 그대로). 지속 시간 규칙이 초로 재기 때문에 사건이 크게 달라지지 않습니다.'); },
       draw() {

@@ -1294,10 +1294,10 @@ LESSONS.push({
           panel(x, 130, 80, 70, {fill: on ? col + '33' : C.p2, stroke: on ? col : C.ln, lw: now ? 2.5 : 1, r: 10, glow: now ? col : null}); T(a_, x + 40, 158, {f: 12.5, w: 800, al: 'center', c: on ? '#fff' : C.dim}); T(b_, x + 40, 182, {f: 10, al: 'center', mono: true, c: C.dim, max: 74}); if (i < 4) arrow(x + 81, 165, x + 89, 165, {head: 5}); });
         T(e > 2700 ? '→ 결과 영상 · 시간 표 · FPS 가 나온다 ✔' : '', 476, 240, {f: 13, w: 700, c: C.g});
         // 로드맵
-        panel(460, 292, 476, 228, {fill: C.p1, r: 14}); T('7일 로드맵 — 한 제품을 매일 한 층씩', 476, 320, {f: 13.5, w: 800});
-        const RD = [['D1', 'v0.1', '사람 탐지 · 루프'], ['D2', 'v0.2', '안전모 학습'], ['D3', '', '정확도 측정'], ['D4', '', 'Jetson 이식'], ['D5', '', 'TensorRT 가속'], ['D6', '', '판단 · 경고'], ['D7', 'v1.0', '완성']];
-        RD.forEach(([dd, v, s], i) => { const x = 496 + i * 66, y = 400, on = i === 0; g.fillStyle = on ? C.a : C.p3; g.beginPath(); g.arc(x, y, on ? 13 : 9, 0, 7); g.fill(); if (i < 6) { g.strokeStyle = C.ln; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 14, y); g.lineTo(x + 52, y); g.stroke(); g.lineWidth = 1; }
-          T(dd, x, y - 24, {f: 12, w: 800, al: 'center', c: on ? C.a : C.dim}); if (v) T(v, x, y + 30, {f: 11.5, w: 800, al: 'center', mono: true, c: on ? C.a : C.ink}); T(s, x, y + (v ? 48 : 30), {f: 10.5, al: 'center', c: C.dim, max: 64}); });
+        panel(460, 292, 476, 228, {fill: C.p1, r: 14}); T('6일 로드맵 — 한 제품을 매일 한 층씩', 476, 320, {f: 13.5, w: 800});
+        const RD = [['D1', 'v0.1', '사람 탐지 · 루프'], ['D2', 'v0.2', '안전모 학습'], ['D3', 'v0.3', '평가 · ONNX'], ['D4', 'v0.4', 'Jetson · TensorRT'], ['D5', 'v0.5', 'FP16 · INT8'], ['D6', 'v0.6', '추적 · 경보']];
+        RD.forEach(([dd, v, s], i) => { const x = 500 + i * 80, y = 400, on = i === 0; g.fillStyle = on ? C.a : C.p3; g.beginPath(); g.arc(x, y, on ? 13 : 9, 0, 7); g.fill(); if (i < 5) { g.strokeStyle = C.ln; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 14, y); g.lineTo(x + 66, y); g.stroke(); g.lineWidth = 1; }
+          T(dd, x, y - 24, {f: 12, w: 800, al: 'center', c: on ? C.a : C.dim}); if (v) T(v, x, y + 30, {f: 11.5, w: 800, al: 'center', mono: true, c: on ? C.a : C.ink}); T(s, x, y + (v ? 48 : 30), {f: 10.5, al: 'center', c: C.dim, max: 76}); });
         const k = clamp(Math.floor((e - 400) / 450), -1, 4);
         this.st.set(k >= 4 ? 'v0.1 완성 ✔\n다음: Day 2 — config 의 model_path 만 바꿔 v0.2' : k >= 0 ? `실행 중: ${ST[k][0]}` : '조립 준비');
         code(this.code, k < 0 ? [] : [k + 1]);

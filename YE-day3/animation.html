@@ -723,7 +723,7 @@ LESSONS.push({
         T(`기준 (v0.2 mAP50) ${fmt(thr, 3)}`, 656, 128, {f: 13, mono: true});
         if (!this.cpu) { const ok = cand >= thr; T(`새 모델 mAP50 ${fmt(cand, 3)}`, 656, 156, {f: 13, mono: true}); panel(656, 178, 264, 90, {fill: ok ? 'rgba(52,211,153,.12)' : 'rgba(251,191,36,.12)', stroke: ok ? C.g : C.a, r: 10}); T(ok ? '✅ best.pt 를 v0.3 로' : '↩ 기준 모델 사용', 672, 212, {f: 16, w: 800, c: ok ? C.g : C.a}); T('→ models/helmet_v0.3.pt', 672, 240, {f: 12.5, mono: true}); }
         else { T('CPU 맛보기는 1 epoch · 데이터 25%', 656, 156, {f: 12.5, c: C.dim}); T('→ v0.2 보다 나아지기 어렵다', 656, 180, {f: 12.5, c: C.dim}); panel(656, 198, 264, 70, {fill: 'rgba(251,191,36,.12)', stroke: C.a, r: 10}); T('↩ 기준 모델 (helmet_v03_base)', 672, 238, {f: 14, w: 800, c: C.a}); }
-        ['검증을 통과한 모델만 제품에 —', 'Day 7 모델 업데이트 절차의 시작'].forEach((s, i) => T(s, 656, 312 + i * 24, {f: 12.5, c: C.dim}));
+        ['검증을 통과한 모델만 제품에 —', '새 모델로 바꿀 때마다 쓰는 절차'].forEach((s, i) => T(s, 656, 312 + i * 24, {f: 12.5, c: C.dim}));
         panel(24, 390, 912, 130, {fill: '#0b1222', r: 12});
         T('강사 기준 모델 (helmet_v03_base.pt) 은 v0.2 에서 5 epoch 더 학습 (CPU · imgsz 480)', 40, 420, {f: 13.5, w: 700});
         T(`v0.2 → v0.3: mAP50 ${fmt(V2.map50, 3)} → ${fmt(V3.map50, 3)} · head AP50 ${fmt(V2.ap50[2], 3)} → ${fmt(V3.head, 3)} · head R ${fmt(V2.r[2], 3)} → ${fmt(V3.head_r, 3)}`, 40, 450, {f: 13, mono: true, c: C.a});

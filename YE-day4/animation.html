@@ -319,12 +319,12 @@ const hit = (x, y, r) => x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1]
 const PARTS = [
   {k: 'cpu', r: [60, 110, 200, 110], t: 'CPU', s: 'A78AE 6코어 · 1.7 GHz', col: C.b, why: '영상 읽기 · 그리기 · 규칙 · 저장. 오늘 디코딩도 CPU (OpenCV).'},
   {k: 'gpu', r: [280, 110, 230, 110], t: 'GPU (Ampere)', s: 'CUDA 1024 · Tensor 32', col: C.g, why: 'YOLO 추론. Tensor 코어는 행렬 곱 전용 — Day 5 FP16 · INT8 에서 빛난다.'},
-  {k: 'dec', r: [530, 110, 160, 110], t: 'NVDEC', s: '영상 디코더', col: C.a, why: '압축 영상을 푸는 전용 회로 — Day 7 에 써서 CPU 를 아낀다.'},
+  {k: 'dec', r: [530, 110, 160, 110], t: 'NVDEC', s: '영상 디코더', col: C.a, why: '압축 영상을 푸는 전용 회로 — 쓰면 CPU 를 아낄 수 있다 (이 과정에서는 OpenCV · CPU 로 풂).'},
   {k: 'mem', r: [60, 270, 630, 90], t: '메모리 8 GB (LPDDR5 · 102 GB/s)', s: 'CPU · GPU · 디코더가 함께 쓰는 통합 메모리', col: C.p, why: '복사가 줄지만 8 GB 를 OS · 모델 · 프레임이 나눠 쓴다 → Edge 기본 모델은 YOLO26n.'},
 ];
 LESSONS.push({
   id: 'd4-1', p: 1, title: 'Orin Nano 플랫폼', nav: '보드 구성 · JetPack 층 쌓기 · 영상이 주는 일', video: '1080p 교실 영상 classroom_1080p',
-  sub: '안내 1교시 Step 1 ~ 4 · 빈칸 1 <code>parse_l4t</code> · 직접 구현 1-1 <code>write_device_md</code>',
+  sub: '안내 1교시 Step 1 ~ 3 · 빈칸 1 <code>parse_l4t</code> · 직접 구현 1-1 <code>write_device_md</code>',
   goals: ['한 칩 안의 <b>CPU · GPU · NVDEC</b>', '<b>통합 메모리</b> 8 GB 를 함께', '<b>L4T 36.4.4 = JetPack 6.2.1</b>', '해상도 × FPS = 풀어야 할 픽셀'],
   scenes: [
     { t: '보드 구성 — 마우스를 올려 보세요',
@@ -387,7 +387,7 @@ LESSONS.push({
           T(k, 510, y, {f: 12.5, w: 700, c: i === this.v ? '#fff' : C.dim}); panel(510, y + 10, Math.max(4, wv), 26, {fill: i === this.v ? C.a : C.p3, stroke: null, r: 6}); T(`${s.mpix_s}`, 518 + Math.max(4, wv), y + 29, {f: 13, w: 800}); });
         T(`1080p 30 FPS 는 768×432 10 FPS 의 약 ${Math.round(62.2 / 3.3)}배`, 510, 370, {f: 13, c: C.ink});
         panel(490, 400, 450, 116, {fill: '#0b1222', r: 12});
-        ['YOLO 는 어차피 640×640 으로 줄여 넣는다 (letterbox)', '→ 큰 해상도의 디테일 대부분은 버려진다', '현장: 해상도 · FPS 는 필요한 만큼 · 디코딩은 NVDEC (Day 7)'].forEach((s, i) => T(s, 506, 432 + i * 26, {f: 12.5, c: i === 2 ? C.a : C.ink}));
+        ['YOLO 는 어차피 640×640 으로 줄여 넣는다 (letterbox)', '→ 큰 해상도의 디테일 대부분은 버려진다', '현장: 해상도 · FPS 는 필요한 만큼 · 디코딩은 NVDEC 로'].forEach((s, i) => T(s, 506, 432 + i * 26, {f: 12.5, c: i === 2 ? C.a : C.ink}));
         this.st.set(`${n}: ${S.w}×${S.h} @ ${S.fps} FPS · ${S.frames}장 · ${S.sec}초\n개발 PC 디코딩 ${S.read_ms} ms/장`);
         X('<p>탐지 전에 이미 <b>디코딩</b> 이라는 일이 있습니다. 해상도 × FPS 가 클수록 1초에 풀어야 할 픽셀이 늘어납니다.</p><p>입력 사양도 성능의 일부 — 1080p 30 FPS 카메라를 그대로 쓰면 YOLO 이전에 CPU 가 바빠집니다.</p>');
       } },
@@ -402,7 +402,7 @@ const TOK = [
 ];
 LESSONS.push({
   id: 'd4-2', p: 2, title: '모니터링 · 전원 모드', nav: 'tegrastats 한 줄 해부 · nvpmodel vs jetson_clocks · 쓰로틀링', video: '복도 영상 hallway_walk',
-  sub: '안내 2교시 Step 1 ~ 4 · 빈칸 2 <code>parse_nvpmodel</code> · 직접 구현 2-1 <code>parse_line</code>',
+  sub: '안내 2교시 Step 1 ~ 3 · 빈칸 2 <code>parse_nvpmodel</code> · 직접 구현 2-1 <code>parse_line</code>',
   goals: ['GPU 는 <b>GR3D_FREQ</b>, 전체 전력은 <b>VDD_IN</b>', '<b>nvpmodel</b> = 상한 · 유지', '<b>jetson_clocks</b> = 고정 · 재부팅하면 풀림', '뜨거우면 <b>쓰로틀링</b>'],
   scenes: [
     { t: 'tegrastats 한 줄 해부',
@@ -452,7 +452,7 @@ LESSONS.push({
         ch(30, 86, 600, 200, temp, 35, 95, C.r, '온도 (개념)'); ch(30, 300, 600, 200, clk, .4, 1.05, C.g, '클럭 → FPS (개념)');
         const ly = 86 + 200 - 20 - (lim - 35) / 60 * 150; g.setLineDash([5, 4]); g.strokeStyle = C.a; g.beginPath(); g.moveTo(50, ly); g.lineTo(610, ly); g.stroke(); g.setLineDash([]); T('쓰로틀링 시작 (개념)', 606, ly - 6, {al: 'right', f: 11, c: C.a});
         sideCard(650, 86, 280, 414, '그래서 측정할 때는', C.a);
-        ['• 전원 모드를 함께 적는다', '  (bench.csv platform 칸)', '• 처음 1분 FPS 는 실제보다', '  좋게 나온다', '• 오래 돌려 본 FPS 를 믿는다', '  (Day 5 10분 · Day 7 30분)', '• 팬 · 방열판을 막지 않는다', '', this.fan ? '냉각 정상' : '⚠ 냉각 불량 — 더 빨리 느려짐'].forEach((s, i) => T(s, 666, 140 + i * 30, {f: 13, c: i === 8 ? (this.fan ? C.g : C.r) : C.ink}));
+        ['• 전원 모드를 함께 적는다', '  (bench.csv platform 칸)', '• 처음 1분 FPS 는 실제보다', '  좋게 나온다', '• 오래 돌려 본 FPS 를 믿는다', '  (Day 5 의 10분 측정)', '• 팬 · 방열판을 막지 않는다', '', this.fan ? '냉각 정상' : '⚠ 냉각 불량 — 더 빨리 느려짐'].forEach((s, i) => T(s, 666, 140 + i * 30, {f: 13, c: i === 8 ? (this.fan ? C.g : C.r) : C.ink}));
         this.st.set(`${this.min}분 · 온도 ${temp(this.min).toFixed(0)}° · 클럭 ${(clk(this.min) * 100).toFixed(0)}% (개념)`);
         X('<p>사람이 더우면 천천히 걷듯, 칩도 뜨거워지면 <b>클럭을 낮춥니다</b>. 그래서 짧은 측정은 실제보다 좋게 나옵니다.</p><p>FPS 를 기록할 때는 <b>전원 모드 · 온도</b> 를 함께 적고, 오래 돌려 본 값을 믿습니다.</p>');
       } },
@@ -463,7 +463,7 @@ LESSONS.push({
 const RUNSTEPS = [['① cudaMalloc', 'GPU 메모리 잡기', '처음 한 번'], ['② set_tensor_address', '엔진에 주소 알려 주기', '처음 한 번'], ['③ H2D 복사', 'CPU 입력 → GPU 버퍼', '프레임마다'], ['④ execute_async_v3', '실행 (작업 줄에 세움)', '프레임마다'], ['⑤ D2H 복사', 'GPU 출력 → CPU 배열', '프레임마다'], ['⑥ 기다리기', 'cudaStreamSynchronize', '프레임마다']];
 LESSONS.push({
   id: 'd4-3', p: 3, title: '첫 TensorRT 엔진', nav: '빌더 들여다보기 · 엔진 실행 순서 · 출력 300 × 6 읽기', video: '매장 영상 store_aisle',
-  sub: '안내 3교시 Step 1 ~ 4 · 빈칸 3 <code>trtexec_cmd</code> · 직접 구현 3-1 <code>TRTModel.__call__</code>',
+  sub: '안내 3교시 Step 1 ~ 3 · 빈칸 3 <code>trtexec_cmd</code> · 직접 구현 3-1 <code>TRTModel.__call__</code>',
   goals: ['층 합치기 · <b>커널</b> 고르기 → .engine', '<b>trtexec</b> 한 줄 · --<b>saveEngine</b>', '복사 → <b>execute_async_v3</b> → 복사 → 기다리기', '출력 = 상자 · 점수 · <b>클래스</b> (NMS 안에)'],
   scenes: [
     { t: '빌더 안에서 일어나는 일',
@@ -534,7 +534,7 @@ LESSONS.push({
 function rtNearest(ms) { const R = DATA.realtime; return R.reduce((b, r) => Math.abs(r.work_ms - ms) < Math.abs(b.work_ms - ms) ? r : b, R[0]); }
 LESSONS.push({
   id: 'd4-4', p: 4, title: '파일을 실시간 입력으로', nav: '파일 vs 카메라 · 지금 번호 계산 · 띄엄띄엄 쓰인 프레임', video: '720p 30 FPS 현장 영상 worker_cam',
-  sub: '안내 4교시 Step 1 ~ 4 · 빈칸 4 <code>CAP_PROP_FPS</code> · 직접 구현 4-1 <code>VideoSource.read()</code>',
+  sub: '안내 4교시 Step 1 ~ 3 · 빈칸 4 <code>CAP_PROP_FPS</code> · 직접 구현 4-1 <code>VideoSource.read()</code>',
   goals: ['파일은 <b>바로</b>, 카메라는 <b>1/FPS 마다</b>', '예산 = <b>1000 ÷ FPS</b>', 'target = <b>int(경과 × FPS)</b>', '늦으면 <b>grab()</b> 으로 건너뛰고 dropped'],
   scenes: [
     { t: '파일 vs 카메라 — 처리 시간을 바꿔 보세요',
@@ -598,7 +598,7 @@ LESSONS.push({
 // ═════════ 5교시 ═════════
 LESSONS.push({
   id: 'd4-5', p: 5, title: '입력 소스 추상화', nav: '같은 콘센트 · 폴더 이어 읽기 · RTSP 끊김과 재연결', video: '영상 폴더 3개 · RTSP one_by_one',
-  sub: '안내 5교시 Step 1 ~ 4 · 빈칸 5 <code>open_source</code> · 직접 구현 5-1 <code>StreamSource.read()</code>',
+  sub: '안내 5교시 Step 1 ~ 3 · 빈칸 5 <code>open_source</code> · 직접 구현 5-1 <code>StreamSource.read()</code>',
   goals: ['겉모양 (<b>인터페이스</b>) 을 맞춘다', '폴더 = 이름 <b>순서</b> 로 이어서', '<b>MediaMTX</b> + <b>ffmpeg</b> = IP 카메라 흉내', '끊기면 <b>재연결</b> · <b>타임아웃</b>'],
   scenes: [
     { t: '같은 콘센트 — 입력을 바꿔 꽂아 보세요',
@@ -632,7 +632,7 @@ LESSONS.push({
         sideCard(410, 310, 520, 206, 'FolderSource 가 하는 일', C.t);
         ['① 지금 영상에서 read()', '② 실패 (끝) → 지금 영상 dropped 를 더해 두고 닫기', '③ 다음 파일 열기 (k + 1) — 마지막이면 loop 일 때 처음으로', '④ 그 영상의 첫 프레임을 돌려준다', '', `fs.current = "${PL[k][0]}.mp4"`].forEach((s, i) => T(s, 426, 360 + i * 26, {f: 13, mono: i === 5, c: i === 5 ? C.a : C.ink}));
         this.st.set(`${PL[k][0]} · 프레임 ${Math.floor(f - acc)} · 전체 ${Math.floor(f)}/${tot}`);
-        X('<p>폴더 입력은 영상들을 <b>이름 순서로</b> 이어 읽습니다. 영상이 끝날 때마다 다음 파일을 열고, 마지막 다음에는 <b>loop</b> 로 처음으로 돌아갑니다.</p><p>여러 장면을 이어 오래 돌리는 시험 (Day 5 발열 · Day 7 안정성) 에 씁니다.</p>');
+        X('<p>폴더 입력은 영상들을 <b>이름 순서로</b> 이어 읽습니다. 영상이 끝날 때마다 다음 파일을 열고, 마지막 다음에는 <b>loop</b> 로 처음으로 돌아갑니다.</p><p>여러 장면을 이어 오래 돌리는 시험 (Day 5 의 10분 발열 측정) 에 씁니다.</p>');
       } },
     { t: 'RTSP — 끊김과 재연결 (실측)',
       code: 'while not ok and tries < self.max_retries:\n    self.cap.release()\n    time.sleep(self.retry_sec)\n    self.cap = self._open()          # 열기 · 읽기 타임아웃 3초\n    tries += 1\n    ok, frame = self.cap.read()\n    if ok:\n        self.reconnects += 1',
@@ -650,7 +650,7 @@ LESSONS.push({
         let t = this.to, tries = 0, ok = false; while (tries < this.mr) { t += this.retry; tries++; if (t >= this.down) { ok = true; break; } }
         sideCard(30, 244, 540, 272, '계산기 — 같은 규칙, 다른 조건', C.a);
         [[`읽기 타임아웃`, `${this.to} 초`], [`재시도 간격 × 횟수`, `${this.retry} 초 × ${tries}번`], [`서버 꺼진 시간`, `${this.down} 초`], [`결과`, ok ? `${t.toFixed(1)}초 멈췄다 다시 연결 ✔` : `${t.toFixed(1)}초 뒤 포기 ✘ (read → False)`]].forEach(([a, b], i) => { T(a, 50, 296 + i * 44, {f: 14, c: C.dim}); T(b, 270, 296 + i * 44, {f: 16, w: 800, c: i === 3 ? (ok ? C.g : C.r) : C.ink}); });
-        T('서버가 오래 꺼지면 max_retries 를 늘리거나 retry 간격을 키운다 (Day 7 워치독)', 50, 490, {f: 12, c: C.dim, max: 500});
+        T('서버가 오래 꺼지면 max_retries 를 늘리거나 retry 간격을 키운다 ', 50, 490, {f: 12, c: C.dim, max: 500});
         sideCard(590, 244, 340, 272, '왜 타임아웃이 필요한가', C.r);
         ['타임아웃 없이 열면 서버가 사라졌을 때', 'read() 가 수십 초 멈춰 있을 수 있다', '', 'CAP_PROP_OPEN_TIMEOUT_MSEC', 'CAP_PROP_READ_TIMEOUT_MSEC', '→ 3000 (3초) 로 열기 · 읽기 제한', '', 'RTSP 는 이미 실시간 → dropped 0'].forEach((s, i) => T(s, 606, 296 + i * 25, {f: 12.5, mono: i === 3 || i === 4, c: i === 5 ? C.a : C.ink}));
         this.st.set(`실측 재생 ${tp.toFixed(1)}초 · 계산: ${ok ? '재연결 ' + t.toFixed(1) + '초' : '포기'}`);
@@ -662,7 +662,7 @@ LESSONS.push({
 // ═════════ 6교시 ═════════
 LESSONS.push({
   id: 'd4-6', p: 6, title: '보드에서 TensorRT 탐지', nav: '전처리 · 후처리 · warm-up · 처리 FPS 와 drop · 상태 글자', video: '720p 30 FPS 매장 영상 store_cam',
-  sub: '안내 6교시 Step 1 ~ 4 · 빈칸 6 <code>SlowDetector</code> · 직접 구현 6-1 <code>run_stream</code>',
+  sub: '안내 6교시 Step 1 ~ 3 · 빈칸 6 <code>SlowDetector</code> · 직접 구현 6-1 <code>run_stream</code>',
   goals: ['<b>letterbox</b> → 엔진 → 여백 빼고 ÷ 배율', '첫 추론은 <b>느리다</b> → <b>warm-up</b>', '처리 FPS < 영상 FPS → <b>drop</b>', '화면에 <b>백엔드 · FPS · drop</b>'],
   scenes: [
     { t: '전처리 · 후처리 — 바꿔 보세요 (실측)',
@@ -745,7 +745,7 @@ LESSONS.push({
 // ═════════ 7교시 ═════════
 LESSONS.push({
   id: 'd4-7', p: 7, title: '엔진 캐시 · bench', nav: '캐시 규칙 · 파이썬에서 trtexec · 내 보드 결과 넣어 보기', video: '현장 영상 worker_zone',
-  sub: '안내 7교시 Step 1 ~ 4 · 빈칸 7 <code>want · same · newer</code> · 직접 구현 7-1 <code>ensure_engine</code>',
+  sub: '안내 7교시 Step 1 ~ 3 · 빈칸 7 <code>want · same · newer</code> · 직접 구현 7-1 <code>ensure_engine</code>',
   goals: ['엔진은 <b>버전</b> 에 묶인다 → <b>캐시</b> + .<b>json</b>', '.<b>onnx</b> 가 더 새것이면 다시 빌드', '없을 때만 <b>trtexec</b> (subprocess)', '<b>bench</b>.csv 에 보드 행'],
   scenes: [
     { t: '캐시 규칙 — 무슨 일이 생기면 다시 빌드?',

@@ -243,7 +243,7 @@ ls -l ~/ye_get.sh</pre><button class="cp" type="button">복사</button></div>
 <div class="md"><p><strong>ⓑ 받기 · 시작</strong> — 저장소 전체가 아니라 <strong><code>YE-day6</code> 폴더만</strong> 받아 <code>~/work/YE-day6</code> 에 놓습니다 (git sparse-checkout).</p></div>
 <div class="ftitle">🟩 PuTTY 에서</div><div class="cmd "><pre>bash ~/ye_get.sh 6                <span class="c"># YE-day6 폴더만 받기</span>
 cd ~/work/YE-day6                 <span class="c"># 오늘의 실습 폴더로</span>
-python3 ye.py                     <span class="c"># 도움말 · 오늘의 직접 구현 목록 (처음 실행하면 영상 · 탐지 기록을 준비)</span></pre><button class="cp" type="button">복사</button></div>
+python3 ye.py                     <span class="c"># 도움말 · 오늘의 직접 구현 목록 (처음 실행하면 저장소 · 영상 · 탐지 기록을 준비 → ⓒ)</span></pre><button class="cp" type="button">복사</button></div>
 <div class="outw"><span>🟩 보드 출력 모양 (ye_get.sh) — 인터넷이 안 되면 '❌ clone 실패' — ping -c 2 github.com 으로 확인. 폴더가 이미 있으면 '⚠️ … 이미 있습니다' 를 찍고 아무것도 바꾸지 않습니다</span><pre class="out">1. 레포지토리 구조 클론 중...
 Cloning into 'temp_ai_campus_repo'...
 2. 'YE-day6' 디렉토리 다운로드 중...
@@ -252,8 +252,93 @@ Cloning into 'temp_ai_campus_repo'...
 다음: cd ~/work/YE-day6 &amp;&amp; python3 ye.py</pre></div>
 <div class="md"><blockquote>
 <p>💡 이미 <code>YE-day6</code> 가 있으면 고친 빈칸 · 답안을 지키려고 <strong>그대로 두고 멈춥니다.</strong> 강사가 자료를 고쳐 새로 받아야 할 때만 <code>bash ~/ye_get.sh 6 --fresh</code> (기존 폴더는 <code>YE-day6_old_날짜시각</code> 으로 보관).</p>
-</blockquote>
-<h3>② 그림 보기 — 웹 서버를 뒤에서 켜 두기 (한 번 · 보드를 껐다 켰으면 다시)</h3>
+</blockquote></div>
+<div class="md"><h3>①-ⓒ 제품 저장소 <code>~/work/safetycam-edge</code> 준비 — 기준 v0.5 는 어디서 어디로?</h3></div>
+<div class="why"><b class="t">🤔 왜 ‘기준 저장소’ 가 있나요?</b><p>이 과정은 <strong>제품 저장소 하나 (<code>~/work/safetycam-edge</code>)</strong> 를 날마다 키웁니다 — Day 4 v0.3 → v0.4 → Day 5 v0.5 → Day 6 v0.6.
+오늘은 <strong>Day 5 가 끝난 v0.5</strong> 에서 시작해야 하는데, 어제 저장소가 없거나 망가진 사람도 같은 출발점에 서도록 강사가 <strong>기준 v0.5</strong> 를 오늘 자료에 넣어 두었습니다.</p></div>
+<div class="md"><pre><code>~/work/
+├── YE-day6/                             ①
+│   └── data/base_v0.5/safetycam-edge/   ②
+├── safetycam-edge/                      ③ ★
+└── safetycam-edge_v0.6.zip              ④
+~/safetycam-data/                        ⑤
+</code></pre>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>무엇</th>
+<th>누가 만드나</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>①</td>
+<td>오늘의 강의 자료 (예제 · 빈칸 · <code>ye.py</code>)</td>
+<td><code>ye_get.sh 6</code></td>
+</tr>
+<tr>
+<td>②</td>
+<td><strong>기준 v0.5</strong> 폴더 (GitHub 에 올리려고 zip 이 아닌 폴더로 둠 · 안의 <code>deploy/calib.zip</code> 도 함께 풂) — 원본, 고치지 않음</td>
+<td>강사 (자료에 들어 있음)</td>
+</tr>
+<tr>
+<td>③</td>
+<td>★ <strong>여러분의 제품 저장소</strong> — 오늘 여기를 고치고 키움</td>
+<td>어제 것 그대로, 없으면 <code>ye.py</code> 가 ② 를 풀어서</td>
+</tr>
+<tr>
+<td>④</td>
+<td>오늘의 결과 v0.6 보관 zip → FileZilla 로 PC 에</td>
+<td>8교시 <code>python3 ye.py zip</code></td>
+</tr>
+<tr>
+<td>⑤</td>
+<td>영상 · 탐지 기록 등 큰 파일</td>
+<td><code>ye.py</code> 가 <code>YE-day6/data</code> 에서 복사</td>
+</tr>
+</tbody>
+</table></div>
+<div class="flowt">🧭 기준 저장소가 제품 저장소가 되는 길</div><div class="flow2"><div class="fb"><b>YE-day6/data</b>기준 v0.5 (폴더)</div><span class="ar">→</span><div class="fb hot"><b>python3 ye.py</b>처음 실행할 때 자동으로 풀기</div><span class="ar">→</span><div class="fb"><b>~/work/safetycam-edge</b>오늘 고칠 저장소 v0.5</div><span class="ar">→</span><div class="fb"><b>8교시 ye.py zip</b>safetycam-edge_v0.6.zip 보관</div></div>
+<div class="md"><p><strong>자동으로 됩니다 — 손으로 풀 필요 없음.</strong> 위 ⓑ 의 <code>python3 ye.py</code> (또는 아무 예제) 를 <strong>처음</strong> 실행할 때 <code>yecommon.py</code> 가 확인합니다.</p>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>ye.py 가 하는 일</th>
+<th>화면</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>~/work/safetycam-edge</code> 폴더 자체가 없으면</td>
+<td>기준 v0.5 를 <code>~/work/safetycam-edge</code> 로 풀기 · <code>config.yaml</code> 의 영상 경로를 이 보드 홈으로 고치기 · <code>deploy/calib.zip</code> → <code>deploy/calib/</code></td>
+<td><code>📦 기준 저장소 v0.5 를 ~/work/safetycam-edge 에 풀었습니다</code></td>
+</tr>
+<tr>
+<td>어제 (Day 5) 저장소가 있음</td>
+<td><strong>그대로 이어서 씀 — 덮어쓰지 않음</strong></td>
+<td>(메시지 없음)</td>
+</tr>
+<tr>
+<td>폴더는 있는데 Day 5 결과가 아님</td>
+<td>폴더는 있는데 Day 5 의 <code>tools/profiles.py</code> 가 없으면 ⚠️ 를 띄우고 <strong>아무것도 바꾸지 않습니다</strong> → 아래 ‘기준으로 새로 시작’ 을 하세요.</td>
+<td><code>⚠️ …</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>확인</strong> — 저장소가 제자리에 있는지:</p></div>
+<div class="ftitle">🟩 PuTTY 에서</div><div class="cmd "><pre>ls ~/work/safetycam-edge          <span class="c"># config.yaml  deploy  docs  models  outputs  safetycam  tools … 가 보이면 OK</span></pre><button class="cp" type="button">복사</button></div>
+<details class="more"><summary>📚 더 알아보기 — 손으로 풀기 · 기준으로 새로 시작하기 (눌러서 펼치기 · 몰라도 실습은 됩니다)</summary>
+<div class="md"><p><strong>손으로 풀기</strong> (ye.py 를 쓰지 않을 때 — 결과는 자동과 같음):</p></div>
+<div class="ftitle">🟩 PuTTY 에서</div><div class="cmd "><pre>cp -r ~/work/YE-day6/data/base_v0.5/safetycam-edge ~/work/                        <span class="c"># 폴더째 복사</span>
+cd ~/work/safetycam-edge/deploy &amp;&amp; python3 -m zipfile -e calib.zip . &amp;&amp; rm calib.zip   <span class="c"># 보정 사진 100장</span>
+sed -i "s|__HOME__|$HOME|g" ~/work/safetycam-edge/config.yaml                    <span class="c"># 영상 경로를 이 보드의 홈으로</span></pre><button class="cp" type="button">복사</button></div>
+<div class="md"><p><strong>기준 v0.5 로 새로 시작</strong> — 어제 저장소가 꼬였을 때. 지우지 말고 이름만 바꿔 두면 ye.py 가 다시 풉니다.</p></div>
+<div class="ftitle">🟩 PuTTY 에서</div><div class="cmd "><pre>mv ~/work/safetycam-edge ~/work/safetycam-edge_old_$(date +%m%d%H%M)   <span class="c"># 예전 저장소 보관</span>
+cd ~/work/YE-day6 &amp;&amp; python3 ye.py                                       <span class="c"># 📦 기준 저장소 v0.5 … 풀었습니다</span></pre><button class="cp" type="button">복사</button></div>
+</details>
+<div class="md"><h3>② 그림 보기 — 웹 서버를 뒤에서 켜 두기 (한 번 · 보드를 껐다 켰으면 다시)</h3>
 <p>예제가 만든 그림은 <code>~/work/YE-day6/outputs/</code> 에 저장됩니다. 아래 한 줄로 웹 서버를 <strong>뒤에서</strong> 켜 두면 PuTTY 창 하나로 계속 실습하면서 PC 브라우저로 그림을 봅니다.</p></div>
 <div class="ftitle">🟩 PuTTY 에서 (한 번)</div><div class="cmd "><pre>cd ~/work &amp;&amp; nohup python3 -m http.server 8000 &gt; /dev/null 2&gt;&amp;1 &amp;    <span class="c"># 뒤에서 켜 두기 (보드를 끄면 꺼짐)</span>
 cd ~/work/YE-day6</pre><button class="cp" type="button">복사</button></div>

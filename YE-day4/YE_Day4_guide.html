@@ -82,7 +82,7 @@ footer{color:var(--dim);font-size:13px;padding:30px 0 50px;border-top:1px solid 
 </style></head><body>
 <header class="top"><div class="wrap">
 <h1>YOLO Edge Day 4 — 보드로 옮기고 카메라처럼 흘려보내기 → SafetyCam Edge v0.4</h1>
-<p class="sub"><b>온디바이스 AI · YOLOv8 Edge 모델 과목 4/7 · 12/16(수)</b> · Jetson Orin Nano Super (1인 1대) · JetPack 6.2.1 · TensorRT 10.3 · 실습 모델 YOLO26 · <b>Jetson 첫날</b> · PuTTY + vi + python3</p>
+<p class="sub"><b>온디바이스 AI · YOLOv8 Edge 모델 과목 4/6 · 12/16(수)</b> · Jetson Orin Nano Super (1인 1대) · JetPack 6.2.1 · TensorRT 10.3 · 실습 모델 YOLO26 · <b>Jetson 첫날</b> · PuTTY + vi + python3</p>
 <p>어제까지 Colab 에서 만든 <b>v0.3</b> (모델 · ONNX · 배포 패키지) 를 오늘 보드로 옮깁니다. 보드가 어떤 장치인지 알고, 전원 · 온도를 살피고, ONNX 로 보드 전용 <b>TensorRT 엔진</b> 을 만들어 파이썬에서 직접 돌린 뒤, 샘플 영상을 <b>카메라처럼 원래 속도로</b> 흘려보내는 <code>VideoSource</code> 에 엔진 탐지기를 붙여 <b>v0.4</b> 를 완성합니다.</p>
 <p class="sub">보드 알기 → 전원 · 온도 보기 → 첫 TensorRT 엔진 → 파일을 실시간 입력으로 → 입력 종류 늘리기 → 보드에서 TensorRT 탐지 → 엔진 캐시 · bench</p>
 </div></header>
@@ -243,7 +243,7 @@ ls -l ~/ye_get.sh</pre><button class="cp" type="button">복사</button></div>
 <div class="md"><p><strong>ⓑ 받기 · 시작</strong> — 저장소 전체가 아니라 <strong><code>YE-day4</code> 폴더만</strong> 받아 <code>~/work/YE-day4</code> 에 놓습니다 (git sparse-checkout).</p></div>
 <div class="ftitle">🟩 PuTTY 에서</div><div class="cmd "><pre>bash ~/ye_get.sh 4                <span class="c"># YE-day4 폴더만 받기</span>
 cd ~/work/YE-day4                 <span class="c"># 오늘의 실습 폴더로</span>
-python3 ye.py                     <span class="c"># 도움말 · 오늘의 직접 구현 목록 (처음 실행하면 v0.3 저장소 · 영상을 준비)</span></pre><button class="cp" type="button">복사</button></div>
+python3 ye.py                     <span class="c"># 도움말 · 오늘의 직접 구현 목록 (처음 실행하면 ~/work/safetycam-edge 저장소 · 영상을 준비 → ⓒ)</span></pre><button class="cp" type="button">복사</button></div>
 <div class="outw"><span>🟩 보드 출력 모양 (ye_get.sh) — 인터넷이 안 되면 '❌ clone 실패' — ping -c 2 github.com 으로 확인. 폴더가 이미 있으면 '⚠️ … 이미 있습니다' 를 찍고 아무것도 바꾸지 않습니다</span><pre class="out">1. 레포지토리 구조 클론 중...
 Cloning into 'temp_ai_campus_repo'...
 2. 'YE-day4' 디렉토리 다운로드 중...
@@ -252,8 +252,91 @@ Cloning into 'temp_ai_campus_repo'...
 다음: cd ~/work/YE-day4 &amp;&amp; python3 ye.py</pre></div>
 <div class="md"><blockquote>
 <p>💡 이미 <code>YE-day4</code> 가 있으면 고친 빈칸 · 답안을 지키려고 <strong>그대로 두고 멈춥니다.</strong> 강사가 자료를 고쳐 새로 받아야 할 때만 <code>bash ~/ye_get.sh 4 --fresh</code> (기존 폴더는 <code>YE-day4_old_날짜시각</code> 으로 보관).</p>
-</blockquote>
-<h3>② 그림 보기 — 웹 서버를 뒤에서 켜 두기 (한 번)</h3>
+</blockquote></div>
+<div class="md"><h3>①-ⓒ 제품 저장소 <code>~/work/safetycam-edge</code> 준비 — 기준 v0.3 는 어디서 어디로?</h3></div>
+<div class="why"><b class="t">🤔 왜 ‘기준 저장소’ 가 있나요?</b><p>이 과정은 <strong>제품 저장소 하나 (<code>~/work/safetycam-edge</code>)</strong> 를 날마다 키웁니다 — Day 4 v0.3 → v0.4 → Day 5 v0.5 → Day 6 v0.6.
+오늘은 <strong>Day 3 (Colab) 이 끝난 v0.3</strong> 에서 시작해야 하는데, 어제 저장소가 없거나 망가진 사람도 같은 출발점에 서도록 강사가 <strong>기준 v0.3</strong> 를 오늘 자료에 넣어 두었습니다.</p></div>
+<div class="md"><pre><code>~/work/
+├── YE-day4/                                ①
+│   └── data/safetycam-edge_v0.3_base.zip   ②
+├── safetycam-edge/                         ③ ★
+└── safetycam-edge_v0.4.zip                 ④
+~/safetycam-data/                           ⑤
+</code></pre>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>무엇</th>
+<th>누가 만드나</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>①</td>
+<td>오늘의 강의 자료 (예제 · 빈칸 · <code>ye.py</code>)</td>
+<td><code>ye_get.sh 4</code></td>
+</tr>
+<tr>
+<td>②</td>
+<td><strong>기준 v0.3</strong> zip 파일 — 원본, 고치지 않음</td>
+<td>강사 (자료에 들어 있음)</td>
+</tr>
+<tr>
+<td>③</td>
+<td>★ <strong>여러분의 제품 저장소</strong> — 오늘 여기를 고치고 키움</td>
+<td>어제 것 그대로, 없으면 <code>ye.py</code> 가 ② 를 풀어서</td>
+</tr>
+<tr>
+<td>④</td>
+<td>오늘의 결과 v0.4 보관 zip → FileZilla 로 PC 에</td>
+<td>8교시 <code>python3 ye.py zip</code></td>
+</tr>
+<tr>
+<td>⑤</td>
+<td>영상 · 탐지 기록 등 큰 파일</td>
+<td><code>ye.py</code> 가 <code>YE-day4/data</code> 에서 복사</td>
+</tr>
+</tbody>
+</table></div>
+<div class="flowt">🧭 기준 저장소가 제품 저장소가 되는 길</div><div class="flow2"><div class="fb"><b>YE-day4/data</b>기준 v0.3 (zip)</div><span class="ar">→</span><div class="fb hot"><b>python3 ye.py</b>처음 실행할 때 자동으로 풀기</div><span class="ar">→</span><div class="fb"><b>~/work/safetycam-edge</b>오늘 고칠 저장소 v0.3</div><span class="ar">→</span><div class="fb"><b>8교시 ye.py zip</b>safetycam-edge_v0.4.zip 보관</div></div>
+<div class="md"><p><strong>자동으로 됩니다 — 손으로 풀 필요 없음.</strong> 위 ⓑ 의 <code>python3 ye.py</code> (또는 아무 예제) 를 <strong>처음</strong> 실행할 때 <code>yecommon.py</code> 가 확인합니다.</p>
+<table>
+<thead>
+<tr>
+<th>상황</th>
+<th>ye.py 가 하는 일</th>
+<th>화면</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>~/work/safetycam-edge</code> 가 없음 (Day 3 은 Colab 이라 보드에는 보통 없음 → <strong>대부분 이 경우</strong>)</td>
+<td>기준 v0.3 을 <code>~/work/safetycam-edge</code> 로 풀기</td>
+<td><code>📦 기준 저장소 v0.3 을 ~/work/safetycam-edge 에 풀었습니다</code></td>
+</tr>
+<tr>
+<td>Day 3 저장소를 보드에 옮겨 둠 (<code>models/helmet_v0.3.pt</code> 있음)</td>
+<td><strong>그대로 이어서 씀 — 덮어쓰지 않음</strong></td>
+<td>(메시지 없음)</td>
+</tr>
+<tr>
+<td>폴더는 있는데 <code>models/helmet_v0.3.pt</code> 가 없음</td>
+<td>기준 v0.3 을 <strong>그 위에 풀어 덮어씀</strong> (같은 이름 파일)</td>
+<td><code>📦 …</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>확인</strong> — 저장소가 제자리에 있는지:</p></div>
+<div class="ftitle">🟩 PuTTY 에서</div><div class="cmd "><pre>ls ~/work/safetycam-edge          <span class="c"># config.yaml  deploy  docs  models  outputs  safetycam  tools … 가 보이면 OK</span></pre><button class="cp" type="button">복사</button></div>
+<details class="more"><summary>📚 더 알아보기 — 손으로 풀기 · 기준으로 새로 시작하기 (눌러서 펼치기 · 몰라도 실습은 됩니다)</summary>
+<div class="md"><p><strong>손으로 풀기</strong> (ye.py 를 쓰지 않을 때 — 결과는 자동과 같음):</p></div>
+<div class="ftitle">🟩 PuTTY 에서</div><div class="cmd "><pre>cd ~/work &amp;&amp; python3 -m zipfile -e YE-day4/data/safetycam-edge_v0.3_base.zip .   <span class="c"># ~/work/safetycam-edge 가 생김</span></pre><button class="cp" type="button">복사</button></div>
+<div class="md"><p><strong>기준 v0.3 으로 새로 시작</strong> — 어제 저장소가 꼬였을 때. 지우지 말고 이름만 바꿔 두면 ye.py 가 다시 풉니다.</p></div>
+<div class="ftitle">🟩 PuTTY 에서</div><div class="cmd "><pre>mv ~/work/safetycam-edge ~/work/safetycam-edge_old_$(date +%m%d%H%M)   <span class="c"># 예전 저장소 보관</span>
+cd ~/work/YE-day4 &amp;&amp; python3 ye.py                                       <span class="c"># 📦 기준 저장소 v0.3 … 풀었습니다</span></pre><button class="cp" type="button">복사</button></div>
+</details>
+<div class="md"><h3>② 그림 보기 — 웹 서버를 뒤에서 켜 두기 (한 번)</h3>
 <p>예제가 만든 그림은 <code>~/work/YE-day4/outputs/</code> 에 저장됩니다. 아래 한 줄로 웹 서버를 <strong>뒤에서</strong> 켜 두면 PuTTY 창 하나로 계속 실습하면서 PC 브라우저로 그림을 봅니다.</p></div>
 <div class="ftitle">🟩 PuTTY 에서 (한 번)</div><div class="cmd "><pre>cd ~/work &amp;&amp; nohup python3 -m http.server 8000 &gt; /dev/null 2&gt;&amp;1 &amp;    <span class="c"># 뒤에서 켜 두기 (보드를 끄면 꺼짐)</span>
 cd ~/work/YE-day4</pre><button class="cp" type="button">복사</button></div>
@@ -1847,7 +1930,7 @@ python3 ye.py hint 5            <span class="c"># 💡 막히면 — 실행할 �
 </tr>
 <tr>
 <td><strong>후처리</strong></td>
-<td>점수가 낮은 줄 버리기 → 640 칸 좌표를 <strong>원본 좌표로 되돌리기</strong> (여백을 빼고 배율로 나눔)</td>
+<td>점수가 낮은 줄 버리기 (Day 1 3교시 직접 구현 <code>e2e_filter</code> 와 같은 일) → 640 칸 좌표를 <strong>원본 좌표로 되돌리기</strong> (여백을 빼고 배율로 나눔)</td>
 </tr>
 </tbody>
 </table>

@@ -193,4 +193,6 @@ if __name__ == "__main__":
     elif cmd == "put" and len(a) > 1: put(a[1])
     elif cmd == "status": status()
     elif cmd == "zip": make_zip()
-    else: overview()
+    else:                                                   # 처음 실행이면 여기서 저장소 · 영상 준비 (yecommon._prepare)
+        cwd = os.getcwd(); sys.path.insert(0, str(HERE)); import yecommon  # noqa: F401
+        os.chdir(cwd); overview()

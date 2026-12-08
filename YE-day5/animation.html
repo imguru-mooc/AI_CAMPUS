@@ -419,7 +419,7 @@ LESSONS.push({
 // ═════════ 2교시 ═════════
 LESSONS.push({
   id: 'd5-2', p: 2, title: 'FP16 엔진', nav: '그릇의 크기 · 공개 벤치마크 · 같은 조건', video: '사람 영상 people_walk · helmet3 val',
-  sub: '안내 2교시 Step 1 ~ 4 · 빈칸 2 <code>float16</code> · 직접 구현 2-1 <code>compare_precisions</code>',
+  sub: '안내 2교시 Step 1 ~ 3 · 빈칸 2 <code>float16</code> · 직접 구현 2-1 <code>compare_precisions</code>',
   goals: ['FP16 최대 <b>65504</b> · 간격 약 0.001', '메모리 <b>절반</b> + <b>Tensor 코어</b>', '공개 값: 정확도 같고 약 1.6배', '같은 데이터 · 크기 · <b>전원 모드</b>'],
   scenes: [
     { t: 'FP16 그릇에 숫자 담아 보기',
@@ -488,7 +488,7 @@ LESSONS.push({
 const W1 = DATA.w1;
 LESSONS.push({
   id: 'd5-3', p: 3, title: 'INT8 엔진', nav: '눈금 정하기 · 보정 이미지 · 출력이 바뀐다', video: '매장 영상 store_aisle · 보정 이미지 100장',
-  sub: '안내 3교시 Step 1 ~ 4 · 빈칸 3 <code>scale · round</code> · 직접 구현 3-1 <code>Int8Calibrator.get_batch</code>',
+  sub: '안내 3교시 Step 1 ~ 3 · 빈칸 3 <code>scale · round</code> · 직접 구현 3-1 <code>Int8Calibrator.get_batch</code>',
   goals: ['정수 <b>256칸</b> + 눈금 (<b>scale</b>)', '양자화 <b>오차</b> ≤ 눈금의 절반', '활성값 범위는 <b>보정</b> 으로', 'JetPack 6 INT8 → <b>NMS</b> 필요'],
   scenes: [
     { t: '실제 가중치 4608개를 256칸에 담기',
@@ -567,7 +567,7 @@ LESSONS.push({
 // ═════════ 4교시 ═════════
 LESSONS.push({
   id: 'd5-4', p: 4, title: 'trtexec', nav: '명령 조립 · 요약 읽기 · 엔진 숫자 ≠ 제품 숫자', video: '복도 영상 hallway_walk',
-  sub: '안내 4교시 Step 1 ~ 4 · 빈칸 4 <code>cmd4</code> · 직접 구현 4-1 <code>parse_summary</code>',
+  sub: '안내 4교시 Step 1 ~ 3 · 빈칸 4 <code>cmd4</code> · 직접 구현 4-1 <code>parse_summary</code>',
   goals: ['<b>--loadEngine</b> 으로 만든 엔진을', '<b>Throughput · Latency · GPU Compute</b>', '<b>--exportProfile</b> 로 층별 시간', '엔진 숫자는 제품 숫자보다 <b>작다</b>'],
   scenes: [
     { t: 'trtexec 명령 조립',
@@ -652,7 +652,7 @@ function pct(a, q) { const s = [...a].sort((x, y) => x - y), k = (s.length - 1) 
 // ═════════ 5교시 ═════════
 LESSONS.push({
   id: 'd5-5', p: 5, title: '두 가지 출력', nav: 'letterbox ↔ 원본 · 공정한 비교 · 직접 NMS', video: '한 명씩 걷는 영상 one_by_one · 실제 출력 raw_outputs.npz',
-  sub: '안내 5교시 Step 1 ~ 4 · 빈칸 5 <code>decode_e2e</code> · 직접 구현 5-1 <code>decode_raw</code>',
+  sub: '안내 5교시 Step 1 ~ 3 · 빈칸 5 <code>decode_e2e</code> · 직접 구현 5-1 <code>decode_raw</code>',
   goals: ['<b>letterbox</b> → 엔진 → <b>원본</b> 좌표', 'one-to-many 는 클래스별 <b>NMS</b> (4096)', 'Detector 는 출력 <b>모양</b> 으로 고른다', 'INT8 손실은 <b>같은 출력 방식</b> 끼리'],
   scenes: [
     { t: 'letterbox ↔ 원본 좌표 — 마우스를 올려 보세요',
@@ -683,7 +683,7 @@ LESSONS.push({
       draw() {
         const E = [{n: 'FP16 · NMS-free', p: 'FP16', o: 'NMS-free (1, 300, 6)', nms: '없음 (모델 안)', c: C.t}, {n: 'FP16 · one-to-many', p: 'FP16', o: 'one-to-many (1, 7, 8400)', nms: 'decode_raw 클래스별', c: C.p}, {n: 'INT8 · one-to-many', p: 'INT8', o: 'one-to-many (1, 7, 8400)', nms: 'decode_raw 클래스별', c: C.o}];
         const pair = [[0, 1], [1, 2], [0, 2]][this.k], A = E[pair[0]], B = E[pair[1]];
-        title('INT8 의 손실만 보려면 — 다른 것이 하나뿐인 두 엔진을 비교한다', '5교시 Step 4 · 예제 5-E · 5-F (보드에서 세 엔진을 같은 평가기로)');
+        title('INT8 의 손실만 보려면 — 다른 것이 하나뿐인 두 엔진을 비교한다', '5교시 Step 3 · 예제 5-E · 5-F (보드에서 세 엔진을 같은 평가기로)');
         const rows = [['정밀도', 'p'], ['출력 방식', 'o'], ['후처리 NMS', 'nms']];
         panel(30, 84, 900, 190, {fill: '#0b1222', r: 14});
         T('엔진 A', 300, 116, {f: 14, w: 800, c: A.c}); T(A.n, 300, 138, {f: 12.5, c: C.dim}); T('엔진 B', 600, 116, {f: 14, w: 800, c: B.c}); T(B.n, 600, 138, {f: 12.5, c: C.dim});
@@ -722,7 +722,7 @@ LESSONS.push({
         const tips = !this.pc ? ['클래스 무시 NMS 는 같은 자리의 helmet 과 head 를 하나로 지워 버린다', '→ 안전모를 쓴 사람의 머리 상자가 사라져 집계가 틀린다', 'decode_raw 는 클래스마다 따로 NMS'] : this.iouT < 0.5 ? ['IoU 기준이 낮으면 가까이 붙은 다른 사람까지 지운다', '사람이 겹치는 현장에서는 놓침'] : this.iouT > 0.85 ? ['IoU 기준이 너무 높으면 겹친 후보가 남아 상자가 여러 개', '한 사람이 두세 명으로 세어진다'] : ['IoU 0.7 = Ultralytics 기본값', '겹침이 70% 넘는 같은 클래스 후보만 지운다', 'conf 를 내리면 후보가 늘고, 흐린 사람도 남는다'];
         tips.forEach((t, i) => wrap(t, 626, 346 + i * 52, 290, {f: 12.5, c: i ? C.ink : C.a}));
         this.st.set(`conf ${fmt(this.conf, 2)} · IoU ${fmt(this.iouT, 2)} · ${this.pc ? '클래스별' : '클래스 무시'} → ${K.length}개 (Ultralytics ${ref.length}개)`);
-        X('<p>one-to-many 출력은 한 사람 주변에 후보가 여러 개 겹쳐 나옵니다. <b>점수가 높은 것부터</b> 남기고, 그것과 많이 겹치는 (IoU 가 기준보다 큰) <b>같은 클래스</b> 후보를 지우는 것이 NMS 입니다.</p><p>직접 구현 5-1 의 <code>decode_raw</code> 는 Ultralytics 와 같은 조건에서 같은 상자를 내는지 확인 셀로 검사합니다.</p>');
+        X('<p>one-to-many 출력은 한 사람 주변에 후보가 여러 개 겹쳐 나옵니다. <b>점수가 높은 것부터</b> 남기고, 그것과 많이 겹치는 (IoU 가 기준보다 큰) <b>같은 클래스</b> 후보를 지우는 것이 NMS 입니다.</p><p>직접 구현 5-1 의 <code>decode_raw</code> 는 Ultralytics 와 같은 조건에서 같은 상자를 내는지 <code>python3 ye.py check 5</code> 로 검사합니다.</p>');
       } },
   ],
 });
@@ -730,7 +730,7 @@ LESSONS.push({
 // ═════════ 6교시 ═════════
 LESSONS.push({
   id: 'd5-6', p: 6, title: '입력 크기 · 전원 모드', nav: '넓이는 제곱 · FPS/W · 10분 기록 요약', video: '720p 30 FPS 현장 영상 worker_cam',
-  sub: '안내 6교시 Step 1 ~ 4 · 빈칸 6 <code>ratio · fps_per_w</code> · 직접 구현 6-1 <code>soak_summary</code>',
+  sub: '안내 6교시 Step 1 ~ 3 · 빈칸 6 <code>ratio · fps_per_w</code> · 직접 구현 6-1 <code>soak_summary</code>',
   goals: ['640 → 480 = 넓이 <b>0.56</b> 배', '작은 <b>머리</b> 를 놓치기 쉬움', '<b>VDD_IN</b> 으로 <b>FPS/W</b>', '10분 · <b>쓰로틀링</b> · 절대 <b>시각</b>'],
   scenes: [
     { t: '같은 프레임을 640 · 480 · 320 으로',
@@ -782,7 +782,7 @@ LESSONS.push({
       } },
     { t: '10분 기록 — 구간별로 요약하기',
       init() { this.ev = 60; this.off = 0.5; UI.seg('구간 (every)', ['30초', '60초', '90초'], 1, i => { this.ev = [30, 60, 90][i]; }); UI.slider('FPS 기록이 늦게 시작 (초)', 0, 10, 0.5, 0.5, v => { this.off = v; }, v => fmt(v, 1) + ' 초'); this.st = UI.stat();
-        UI.note('직접 구현 6-1 의 확인 셀이 쓰는 <b>함수 시험용 3분 기록</b> 입니다 (진짜 측정 아님). 두 기록 (soak 의 FPS · tegrastats) 을 절대 시각으로 맞춰 구간 번호를 붙이고, 구간별 평균 표를 만듭니다.'); },
+        UI.note('직접 구현 6-1 의 확인 (<code>ye.py check 6</code>) 이 쓰는 <b>함수 시험용 3분 기록</b> 입니다 (진짜 측정 아님). 두 기록 (soak 의 FPS · tegrastats) 을 절대 시각으로 맞춰 구간 번호를 붙이고, 구간별 평균 표를 만듭니다.'); },
       draw() {
         const T0 = 0, fps = [], pw = [];
         for (let i = 0; i < 180; i++) fps.push({t: this.off + i, v: [60, 57, 54][Math.floor(i / 60)]});
@@ -809,7 +809,7 @@ LESSONS.push({
 // ═════════ 7교시 ═════════
 LESSONS.push({
   id: 'd5-7', p: 7, title: '벤치마크 · 프로파일', nav: 'warm-up · p95 · 모델만 vs 파이프라인 · 프로파일 고르기', video: '720p 30 FPS 매장 영상 store_cam',
-  sub: '안내 7교시 Step 1 ~ 4 · 빈칸 7 <code>mean · percentile</code> · 직접 구현 7-1 <code>summarize</code>',
+  sub: '안내 7교시 Step 1 ~ 3 · 빈칸 7 <code>mean · percentile</code> · 직접 구현 7-1 <code>summarize</code>',
   goals: ['<b>warm-up</b> 뒤 여러 번 반복', 'mean · p50 · <b>p95</b>', '<b>모델만</b> vs <b>파이프라인</b>', '요구사항 → <b>accurate · balanced · fast</b>'],
   scenes: [
     { t: '몇 번 재야 믿을 수 있나',
