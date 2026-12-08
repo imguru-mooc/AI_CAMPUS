@@ -1,0 +1,17 @@
+# SafetyCam Edge v0.5 설정 (기준 저장소) — 프로파일은 보드에서 바로 빌드되는 FP16 엔진으로 채워 둠 (Day 5 7교시에 각자 측정해 고침)
+detector:
+  model_path: models/helmet_v0.3_640.engine
+  source_onnx: deploy/helmet_v0.3.onnx
+  imgsz: 640
+  conf: 0.35
+  classes: [0, 1, 2]
+source: {path: __HOME__/safetycam-data/videos/store_cam.mp4, realtime: true, loop: false}
+output: {video: outputs/v05_store_cam.mp4, max_frames: 300}
+profile: balanced
+profiles:
+  accurate: {model_path: models/helmet_v0.3_640_fp16.engine, source_onnx: deploy/helmet_v0.3.onnx,
+    precision: fp16, imgsz: 640}
+  balanced: {model_path: models/helmet_v0.3_640_fp16.engine, source_onnx: deploy/helmet_v0.3.onnx,
+    precision: fp16, imgsz: 640}
+  fast: {model_path: models/helmet_v0.3_480_fp16.engine, source_onnx: deploy/helmet_v0.3_480.onnx,
+    precision: fp16, imgsz: 480}

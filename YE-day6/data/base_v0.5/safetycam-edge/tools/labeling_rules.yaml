@@ -1,0 +1,6 @@
+names:
+  0: person
+  1: helmet
+  2: head
+min_visible: 0.5
+min_head_px: 10

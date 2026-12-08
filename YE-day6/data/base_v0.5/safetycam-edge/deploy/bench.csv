@@ -1,0 +1,3 @@
+date,platform,model,format,imgsz,detect_ms,detect_p95_ms,fps,rt_fps,rt_drop
+2026-12-06,Local CPU,helmet_v0.3,pt,640,35.4,47.1,25.9,,
+2026-12-06,Local CPU,helmet_v0.3,onnx,640,65.0,89.2,14.6,,

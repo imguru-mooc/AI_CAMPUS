@@ -1,0 +1,8 @@
+path: /tmp/run_d3/datasets/helmet3
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: person
+  1: helmet
+  2: head
