@@ -776,7 +776,7 @@ LESSONS.push({
         T(`… 나머지 ${R.length - 16}줄은 score 가 ${fmt(R[16][4], 3)} 이하`, 500, 132 + 16 * 22, {f: 11.5, c: C.dim});
         T('cls 0 person · 1 helmet · 2 head — NMS 없이 score 로 거르기만', 500, 510, {f: 11.5, c: C.dim});
         this.st.set(`score ≥ ${this.c.toFixed(2)}: ${keep.length}개\n${[0, 1, 2].map(c => `${ON[c]} ${keep.filter(r => r[5] === c).length}`).join(' · ')}`);
-        X('<p>ONNX 의 출력은 후보 <b>300줄 × 6값</b> 입니다. 한 줄 = [x1, y1, x2, y2, score, cls] (640 × 640 입력 기준 픽셀). 점수 높은 순으로 정렬되어 있어서 <b>score 로 거르기만</b> 하면 최종 상자가 됩니다 — NMS 가 필요 없습니다.</p><p>Day 5 에 TensorRT 엔진을 직접 실행할 때도 이 모양을 그대로 받습니다.</p>');
+        X('<p>ONNX 의 출력은 후보 <b>300줄 × 6값</b> 입니다. 한 줄 = [x1, y1, x2, y2, score, cls] (640 × 640 입력 기준 픽셀). 점수 높은 순으로 정렬되어 있어서 <b>score 로 거르기만</b> 하면 최종 상자가 됩니다 — NMS 가 필요 없습니다.</p><p>Day 4 에 보드에서 TensorRT 엔진을 직접 실행할 때도 이 모양을 그대로 받습니다.</p>');
       } },
     { t: '.pt vs ONNX — 같은 결과인가',
       code: 'det_pt = dm.Detector(str(V03), conf=0.35, ...)\ndet_onnx = dm.Detector(str(ONNX03), conf=0.35, ...)   # 경로만 다름\ncompare_backends(det_pt.detect(fr), det_onnx.detect(fr))',
@@ -807,7 +807,7 @@ LESSONS.push({
   goals: ['엔진은 <b>GPU · TensorRT 버전</b>에 묶인다', '배포 단위 = <b>ONNX</b>', '<b>보정 이미지</b> · 테스트 영상 · bench.csv', '모델 카드 = <b>알려진 한계</b>까지'],
   scenes: [
     { t: '엔진 이식성',
-      code: '# Colab (T4)      → helmet_v0.3.onnx   ✅ 가져갈 수 있음\n# Colab (T4)      → .engine            ✕ Jetson 에서 안 열림\n# Jetson (Orin)   → .engine            ✅ 그 보드에서 빌드 (Day 5)',
+      code: '# Colab (T4)      → helmet_v0.3.onnx   ✅ 가져갈 수 있음\n# Colab (T4)      → .engine            ✕ Jetson 에서 안 열림\n# Jetson (Orin)   → .engine            ✅ 그 보드에서 빌드 (Day 4 · 5)',
       init() { this.b = 0; this.r = 1; UI.seg('엔진을 만든 곳', ['Colab T4', 'Jetson Orin Nano', '다른 Jetson (JetPack 5)'], 0, i => { this.b = i; }); UI.seg('엔진을 실행할 곳', ['Colab T4', 'Jetson Orin Nano'], 1, i => { this.r = i; }); this.st = UI.stat(); },
       draw(t) {
         const dev = [{n: 'Colab T4', gpu: 'Turing 7.5', trt: 'TensorRT (Colab)', cpu: 'x86-64', c: '#94a3b8'}, {n: 'Jetson Orin Nano', gpu: 'Ampere 8.7', trt: 'TensorRT 10 (JetPack 6)', cpu: 'ARM64', c: C.b}, {n: 'Jetson (JetPack 5)', gpu: 'Ampere 8.7', trt: 'TensorRT 8.5 (JetPack 5)', cpu: 'ARM64', c: C.t}];
